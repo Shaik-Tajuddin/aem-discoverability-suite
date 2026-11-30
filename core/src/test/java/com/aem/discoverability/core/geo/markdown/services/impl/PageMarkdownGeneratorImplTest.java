@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.aem.discoverability.core.geo.markdown.extractors.ComponentExtractorRegistry;
+import com.aem.discoverability.core.geo.markdown.extractors.ContentFragmentExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.ImageExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TeaserExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TextExtractor;
@@ -45,6 +46,7 @@ class PageMarkdownGeneratorImplTest {
         registry.bindExtractor(new TextExtractor());
         registry.bindExtractor(new ImageExtractor());
         registry.bindExtractor(new TeaserExtractor());
+        registry.bindExtractor(new ContentFragmentExtractor());
         generator = new PageMarkdownGeneratorImpl();
         set(generator, "pageEligibilityService", eligibility);
         set(generator, "canonicalUrlService", canonicalUrlService);
@@ -92,6 +94,50 @@ class PageMarkdownGeneratorImplTest {
         Assertions.assertTrue(md.isPresent());
         Assertions.assertTrue(md.get().contains("title: About Us"));
         Assertions.assertTrue(md.get().contains("# About Us\n"));
+    }
+
+    @Test
+    void teaserUsesJcrDescriptionAndTitleFromLinkedPage() {
+        context.create().page("/content/site/linked", "linked", "San Diego Surf Spots");
+        Page page = enabledPage("/content/site/home-teaser", "Home", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/teaser",
+                "sling:resourceType", "wknd/components/teaser",
+                "titleFromPage", true,
+                "jcr:description", "<p>A skiers paradise far from crowds.</p>",
+                "fileReference", "/content/dam/site/ski.jpg");
+        context.create().resource(page.getPath() + "/jcr:content/root/teaser/actions/item0",
+                "link", "/content/site/linked",
+                "text", "View");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("### San Diego Surf Spots"));
+        Assertions.assertTrue(md.get().contains("A skiers paradise far from crowds."));
+    }
+
+    @Test
+    void contentFragmentHonorsElementNamesAndItinerary() {
+        context.create().resource("/content/dam/site/cf/jcr:content/data/master",
+                "title", "Bali Surf Camp",
+                "description", "<p>Warm water and tropical vibes.</p>",
+                "itinerary", "<p><b>Keramas</b> famous break</p>",
+                "gearList", "<ul><li>Surf shorts</li></ul>",
+                "activity", "Surfing");
+        Page page = enabledPage("/content/site/cf-page", "CF Page", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/cf_all",
+                "sling:resourceType", "wknd/components/contentfragment",
+                "fragmentPath", "/content/dam/site/cf");
+        context.create().resource(page.getPath() + "/jcr:content/root/cf_itin",
+                "sling:resourceType", "wknd/components/contentfragment",
+                "fragmentPath", "/content/dam/site/cf",
+                "elementNames", "itinerary");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        String body = md.get();
+        Assertions.assertTrue(body.contains("### Bali Surf Camp"));
+        Assertions.assertTrue(body.contains("Warm water and tropical vibes."));
+        Assertions.assertTrue(body.contains("Keramas"));
+        Assertions.assertTrue(body.contains("Surf shorts"));
+        Assertions.assertTrue(body.contains("Surfing"));
     }
 
     @Test
