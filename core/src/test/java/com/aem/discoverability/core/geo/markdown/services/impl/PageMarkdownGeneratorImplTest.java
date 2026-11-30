@@ -84,6 +84,17 @@ class PageMarkdownGeneratorImplTest {
     }
 
     @Test
+    void emptyTitleFallsBackToPageTitle() {
+        Page page = enabledPage("/content/site/about-empty-title", "About Us", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/title",
+                "sling:resourceType", "wknd/components/title");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("title: About Us"));
+        Assertions.assertTrue(md.get().contains("# About Us\n"));
+    }
+
+    @Test
     void pageDisabledReturnsEmpty() {
         Page page = context.create().page("/content/site/off", "off", "Off");
         Assertions.assertFalse(generator.generate(page, config).isPresent());
