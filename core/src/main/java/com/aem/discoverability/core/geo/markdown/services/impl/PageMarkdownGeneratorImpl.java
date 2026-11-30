@@ -31,6 +31,7 @@ import com.aem.discoverability.core.geo.markdown.extractors.ComponentExtractorRe
 import com.aem.discoverability.core.geo.markdown.models.MarkdownContext;
 import com.aem.discoverability.core.geo.markdown.models.MarkdownContextImpl;
 import com.aem.discoverability.core.geo.markdown.services.PageMarkdownGenerator;
+import com.aem.discoverability.core.geo.markdown.util.ExtractorSupport;
 import com.aem.discoverability.core.geo.markdown.util.MarkdownExcludeSupport;
 import com.aem.discoverability.core.seo.robots.api.DomainPolicy;
 import com.aem.discoverability.core.seo.sitemap.api.CanonicalUrlService;
@@ -325,6 +326,15 @@ public class PageMarkdownGeneratorImpl implements PageMarkdownGenerator {
     }
 
     private void walk(Resource resource, MarkdownContext context, int depth, StringBuilder md) {
+        walk(resource, context, depth, md, false, false);
+    }
+
+    /**
+     * @param suppressStructure when true, skip Tabs/Carousel ASCII extract (already nested in a parent outline)
+     * @param skipOwnedImages when true (under carousel), skip image extract — refs already in carousel ASCII
+     */
+    private void walk(Resource resource, MarkdownContext context, int depth, StringBuilder md,
+            boolean suppressStructure, boolean skipOwnedImages) {
         if (context.timeExceeded()) {
             return;
         }
@@ -337,17 +347,35 @@ public class PageMarkdownGeneratorImpl implements PageMarkdownGenerator {
                 continue;
             }
             String type = child.getResourceType();
-            if (StringUtils.isBlank(type) || "cq/Page".equals(type)) {
-                walk(child, context, depth + 1, md);
+            if (StringUtils.isBlank(type) || "cq/Page".equals(type)
+                    || ExtractorSupport.isLayoutContainer(type)) {
+                walk(child, context, depth + 1, md, suppressStructure, skipOwnedImages);
                 continue;
             }
             Optional<ComponentExtractor> extractor = extractorRegistry.select(type);
+            boolean isTabs = ExtractorSupport.matches(type, "tabs");
+            boolean isCarousel = ExtractorSupport.matches(type, "carousel");
+            boolean structure = isTabs || isCarousel;
+            if (skipOwnedImages && ExtractorSupport.matches(type, "image")) {
+                continue;
+            }
             if (extractor.isPresent()) {
-                extractor.get().extract(child, context).ifPresent(md::append);
+                if (!(suppressStructure && structure)) {
+                    extractor.get().extract(child, context).ifPresent(md::append);
+                }
             } else {
                 context.skipped(type, "unsupported or ambiguous");
             }
-            walk(child, context, depth + 1, md);
+            // Tabs diagram owns panel bodies — do not walk children (avoids duplicate CF text).
+            if (isTabs && !(suppressStructure && structure)) {
+                continue;
+            }
+            if (isCarousel && !(suppressStructure && structure)) {
+                // Slide teasers still walk; images already referenced in carousel ASCII.
+                walk(child, context, depth + 1, md, true, true);
+                continue;
+            }
+            walk(child, context, depth + 1, md, suppressStructure || structure, skipOwnedImages);
         }
     }
 }

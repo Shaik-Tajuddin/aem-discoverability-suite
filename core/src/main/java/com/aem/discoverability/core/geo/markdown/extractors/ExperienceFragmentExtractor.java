@@ -1,7 +1,5 @@
 package com.aem.discoverability.core.geo.markdown.extractors;
 
-import com.aem.discoverability.core.geo.markdown.extractors.ComponentExtractor;
-import com.aem.discoverability.core.geo.markdown.extractors.ComponentExtractorRegistry;
 import com.aem.discoverability.core.geo.markdown.models.MarkdownContext;
 import com.aem.discoverability.core.geo.markdown.util.ExtractorSupport;
 import java.util.Optional;
@@ -10,9 +8,8 @@ import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
-@Component(service={ComponentExtractor.class})
-public class ExperienceFragmentExtractor
-implements ComponentExtractor {
+@Component(service = {ComponentExtractor.class})
+public class ExperienceFragmentExtractor implements ComponentExtractor {
     @Reference
     private ComponentExtractorRegistry registry;
 
@@ -32,8 +29,10 @@ implements ComponentExtractor {
             context.skipped(component.getResourceType(), "max references");
             return Optional.empty();
         }
-        String path = ExtractorSupport.firstNonBlank((String)component.getValueMap().get("fragmentVariationPath", (Object)""), (String)component.getValueMap().get("fragmentPath", (Object)""));
-        if (StringUtils.isBlank((CharSequence)path)) {
+        String path = ExtractorSupport.firstNonBlank(
+                component.getValueMap().get("fragmentVariationPath", ""),
+                component.getValueMap().get("fragmentPath", ""));
+        if (StringUtils.isBlank(path)) {
             return Optional.empty();
         }
         Resource variation = context.getResourceResolver().getResource(path);
@@ -43,11 +42,12 @@ implements ComponentExtractor {
         }
         Resource content = variation.getChild("jcr:content") != null ? variation.getChild("jcr:content") : variation;
         StringBuilder md = new StringBuilder();
-        this.walk(content, context, 0, md);
+        walk(content, context, 0, md, false, false);
         return md.length() == 0 ? Optional.empty() : Optional.of(md.toString());
     }
 
-    private void walk(Resource resource, MarkdownContext context, int depth, StringBuilder md) {
+    private void walk(Resource resource, MarkdownContext context, int depth, StringBuilder md,
+            boolean suppressStructure, boolean skipOwnedImages) {
         if (context.timeExceeded() || !context.acceptComponent(depth)) {
             return;
         }
@@ -56,12 +56,31 @@ implements ComponentExtractor {
             return;
         }
         String type = resource.getResourceType();
-        if (StringUtils.isNotBlank((CharSequence)type) && !"cq/Page".equals(type) && !type.startsWith("cq/Page/")) {
-            this.registry.select(type).flatMap(ex -> ex.extract(resource, context)).ifPresent(md::append);
+        boolean isTabs = ExtractorSupport.matches(type, "tabs");
+        boolean isCarousel = ExtractorSupport.matches(type, "carousel");
+        boolean structure = isTabs || isCarousel;
+        if (skipOwnedImages && ExtractorSupport.matches(type, "image")) {
+            return;
         }
+        if (StringUtils.isNotBlank(type) && !"cq/Page".equals(type) && !type.startsWith("cq/Page/")
+                && !ExtractorSupport.isLayoutContainer(type)) {
+            if (!(suppressStructure && structure)) {
+                registry.select(type).flatMap(ex -> ex.extract(resource, context)).ifPresent(md::append);
+            }
+        }
+        // Tabs diagram owns panel content — do not re-walk children.
+        if (isTabs && !(suppressStructure && structure)) {
+            return;
+        }
+        if (isCarousel && !(suppressStructure && structure)) {
+            for (Resource child : resource.getChildren()) {
+                walk(child, context, depth + 1, md, true, true);
+            }
+            return;
+        }
+        boolean nextSuppress = suppressStructure || structure;
         for (Resource child : resource.getChildren()) {
-            this.walk(child, context, depth + 1, md);
+            walk(child, context, depth + 1, md, nextSuppress, skipOwnedImages);
         }
     }
 }
-

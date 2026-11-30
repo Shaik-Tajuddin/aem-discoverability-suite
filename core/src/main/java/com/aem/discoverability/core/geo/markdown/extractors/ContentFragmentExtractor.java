@@ -114,7 +114,7 @@ public class ContentFragmentExtractor implements ComponentExtractor {
                 String name = el.getName();
                 String content = elementContent(el);
                 if (StringUtils.isNotBlank(name) && StringUtils.isNotBlank(content)) {
-                    fields.putIfAbsent(name, ExtractorSupport.plainText(content));
+                    fields.putIfAbsent(name, ExtractorSupport.richTextToMarkdown(content));
                 }
             }
             if (!fields.isEmpty()) {
@@ -195,7 +195,7 @@ public class ContentFragmentExtractor implements ComponentExtractor {
             return String.valueOf(value);
         }
         if (value instanceof String) {
-            return ExtractorSupport.plainText((String) value);
+            return ExtractorSupport.richTextToMarkdown((String) value);
         }
         return "";
     }

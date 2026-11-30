@@ -10,9 +10,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import com.aem.discoverability.core.geo.markdown.extractors.CarouselExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.ComponentExtractorRegistry;
 import com.aem.discoverability.core.geo.markdown.extractors.ContentFragmentExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.ImageExtractor;
+import com.aem.discoverability.core.geo.markdown.extractors.TabsExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TeaserExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TextExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TitleExtractor;
@@ -47,6 +49,8 @@ class PageMarkdownGeneratorImplTest {
         registry.bindExtractor(new ImageExtractor());
         registry.bindExtractor(new TeaserExtractor());
         registry.bindExtractor(new ContentFragmentExtractor());
+        registry.bindExtractor(new TabsExtractor());
+        registry.bindExtractor(new CarouselExtractor());
         generator = new PageMarkdownGeneratorImpl();
         set(generator, "pageEligibilityService", eligibility);
         set(generator, "canonicalUrlService", canonicalUrlService);
@@ -112,6 +116,60 @@ class PageMarkdownGeneratorImplTest {
         Assertions.assertTrue(md.isPresent());
         Assertions.assertTrue(md.get().contains("### San Diego Surf Spots"));
         Assertions.assertTrue(md.get().contains("A skiers paradise far from crowds."));
+    }
+
+    @Test
+    void tabsAndCarouselEmitAsciiStructure() {
+        Page page = enabledPage("/content/site/structured", "Structured", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/carousel",
+                "sling:resourceType", "wknd/components/carousel");
+        context.create().resource(page.getPath() + "/jcr:content/root/carousel/slide1",
+                "sling:resourceType", "wknd/components/teaser",
+                "cq:panelTitle", "WKND Adventures",
+                "jcr:title", "WKND Adventures");
+        context.create().resource(page.getPath() + "/jcr:content/root/carousel/slide2",
+                "sling:resourceType", "wknd/components/teaser",
+                "cq:panelTitle", "San Diego Surf Spots");
+        context.create().resource(page.getPath() + "/jcr:content/root/carousel/slide3",
+                "sling:resourceType", "wknd/components/image",
+                "fileReference", "/content/dam/site/carousel-slide.jpg");
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs",
+                "sling:resourceType", "wknd/components/tabs");
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs/overview",
+                "sling:resourceType", "wknd/components/container",
+                "cq:panelTitle", "Overview");
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs/overview/text",
+                "sling:resourceType", "wknd/components/text",
+                "text", "<p>Tab body overview.</p>");
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs/overview/nestedCarousel",
+                "sling:resourceType", "wknd/components/carousel");
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs/overview/nestedCarousel/s1",
+                "sling:resourceType", "wknd/components/teaser",
+                "cq:panelTitle", "Nested Slide",
+                "jcr:title", "Nested Slide");
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs/itinerary",
+                "sling:resourceType", "wknd/components/text",
+                "cq:panelTitle", "Itinerary",
+                "text", "<p>Day one details.</p>");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        String body = md.get();
+        Assertions.assertTrue(body.contains("Carousel"));
+        Assertions.assertTrue(body.contains("| WKND Adventures"));
+        Assertions.assertTrue(body.contains("| San Diego Surf Spots"));
+        Assertions.assertTrue(body.contains("![][image"), "carousel image slide should use image ref");
+        Assertions.assertTrue(body.contains("[image0]: https://www.example.com/content/dam/site/carousel-slide.jpg"));
+        Assertions.assertEquals(1, body.split("!\\[\\]\\[image0\\]", -1).length - 1,
+                "carousel image must not be duplicated by walk");
+        Assertions.assertTrue(body.contains("Tabs (2)") || body.contains("Tabs ("));
+        Assertions.assertTrue(body.contains("Tab 1: Overview"));
+        Assertions.assertTrue(body.contains("visible by default"));
+        Assertions.assertTrue(body.contains("Tab 2: Itinerary"));
+        Assertions.assertTrue(body.contains("hidden until clicked"));
+        Assertions.assertTrue(body.contains("Nested Slide") || body.contains("Carousel"));
+        Assertions.assertTrue(body.contains("Tab body overview."));
+        Assertions.assertTrue(body.contains("Day one details."));
+        Assertions.assertFalse(body.contains("### Overview"), "tab bodies live in the ASCII diagram only");
     }
 
     @Test
