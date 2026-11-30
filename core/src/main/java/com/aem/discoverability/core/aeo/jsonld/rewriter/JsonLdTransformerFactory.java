@@ -19,22 +19,32 @@ import org.osgi.service.component.annotations.Reference;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.AttributesImpl;
 import org.xml.sax.helpers.XMLFilterImpl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service={TransformerFactory.class}, property={"pipeline.type=discoverability-jsonld"})
 public class JsonLdTransformerFactory
 implements TransformerFactory {
+    private static final Logger LOG = LoggerFactory.getLogger(JsonLdTransformerFactory.class);
     @Reference
     private ResolvedConfigurationService resolvedConfigurationService;
     @Reference
     private JsonLdGraphService jsonLdGraphService;
 
     public Transformer createTransformer() {
-        return new JsonLdTransformer(this.resolvedConfigurationService, this.jsonLdGraphService);
+        LOG.debug("JsonLdTransformerFactory enter");
+        try {
+            return new JsonLdTransformer(this.resolvedConfigurationService, this.jsonLdGraphService);
+        } catch (RuntimeException e) {
+            LOG.error("JSON-LD transformer create failed", e);
+            throw e;
+        }
     }
 
     static final class JsonLdTransformer
     extends XMLFilterImpl
     implements Transformer {
+        private static final Logger LOG = LoggerFactory.getLogger(JsonLdTransformer.class);
         private final ResolvedConfigurationService resolvedConfigurationService;
         private final JsonLdGraphService jsonLdGraphService;
         private SlingHttpServletRequest request;
@@ -70,6 +80,7 @@ implements TransformerFactory {
             }
             Optional resolved = this.resolvedConfigurationService.resolve(this.request.getResource());
             if (resolved.isEmpty()) {
+                LOG.error("JSON-LD inject skipped: unresolved configuration");
                 return;
             }
             ResolvedConfiguration configuration = (ResolvedConfiguration)resolved.get();

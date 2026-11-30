@@ -7,9 +7,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service = {ComponentExtractor.class})
 public class ExperienceFragmentExtractor implements ComponentExtractor {
+    private static final Logger LOG = LoggerFactory.getLogger(ExperienceFragmentExtractor.class);
     @Reference
     private ComponentExtractorRegistry registry;
 
@@ -25,25 +28,31 @@ public class ExperienceFragmentExtractor implements ComponentExtractor {
 
     @Override
     public Optional<String> extract(Resource component, MarkdownContext context) {
-        if (!context.acceptReference()) {
-            context.skipped(component.getResourceType(), "max references");
+        try {
+            if (!context.acceptReference()) {
+                context.skipped(component.getResourceType(), "max references");
+                return Optional.empty();
+            }
+            String path = ExtractorSupport.firstNonBlank(
+                    component.getValueMap().get("fragmentVariationPath", ""),
+                    component.getValueMap().get("fragmentPath", ""));
+            if (StringUtils.isBlank(path)) {
+                LOG.debug("XF extract empty path={} reason=no fragment path", component.getPath());
+                return Optional.empty();
+            }
+            Resource variation = context.getResourceResolver().getResource(path);
+            if (variation == null) {
+                context.skipped(component.getResourceType(), "xf missing");
+                return Optional.empty();
+            }
+            Resource content = variation.getChild("jcr:content") != null ? variation.getChild("jcr:content") : variation;
+            StringBuilder md = new StringBuilder();
+            walk(content, context, 0, md, false, false);
+            return md.length() == 0 ? Optional.empty() : Optional.of(md.toString());
+        } catch (RuntimeException e) {
+            LOG.error("ExperienceFragmentExtractor extract failed path={}", component.getPath(), e);
             return Optional.empty();
         }
-        String path = ExtractorSupport.firstNonBlank(
-                component.getValueMap().get("fragmentVariationPath", ""),
-                component.getValueMap().get("fragmentPath", ""));
-        if (StringUtils.isBlank(path)) {
-            return Optional.empty();
-        }
-        Resource variation = context.getResourceResolver().getResource(path);
-        if (variation == null) {
-            context.skipped(component.getResourceType(), "xf missing");
-            return Optional.empty();
-        }
-        Resource content = variation.getChild("jcr:content") != null ? variation.getChild("jcr:content") : variation;
-        StringBuilder md = new StringBuilder();
-        walk(content, context, 0, md, false, false);
-        return md.length() == 0 ? Optional.empty() : Optional.of(md.toString());
     }
 
     private void walk(Resource resource, MarkdownContext context, int depth, StringBuilder md,

@@ -20,10 +20,13 @@ import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ValueMap;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service={JsonLdGraphService.class})
 public class JsonLdGraphServiceImpl
 implements JsonLdGraphService {
+    private static final Logger LOG = LoggerFactory.getLogger(JsonLdGraphServiceImpl.class);
     static final String COMPONENT_RT = "discoverability/components/jsonld";
     @Reference
     private PageEligibilityService pageEligibilityService;
@@ -34,7 +37,9 @@ implements JsonLdGraphService {
 
     @Override
     public Optional<String> buildJson(Page page, ResolvedConfiguration configuration) {
+        LOG.debug("JsonLdGraphServiceImpl enter");
         if (page == null || configuration == null || !configuration.isJsonLdEnabled()) {
+            LOG.error("JSON-LD graph skipped: missing page/config or feature off");
             return Optional.empty();
         }
         if (!this.pageEligibilityService.evaluate(page, configuration).isEligible()) {

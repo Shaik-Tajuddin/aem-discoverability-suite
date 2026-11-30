@@ -17,6 +17,8 @@ import com.aem.discoverability.core.seo.robots.api.DomainPolicy;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 import com.day.cq.commons.Externalizer;
 import com.day.cq.wcm.api.Page;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Builds absolute public URLs from trusted project domain + path mapping.
@@ -24,6 +26,7 @@ import com.day.cq.wcm.api.Page;
  */
 @Component(service = CanonicalUrlService.class)
 public class CanonicalUrlServiceImpl implements CanonicalUrlService {
+    private static final Logger LOG = LoggerFactory.getLogger(CanonicalUrlServiceImpl.class);
 
     @Reference
     private DomainPolicy domainPolicy;
@@ -33,6 +36,7 @@ public class CanonicalUrlServiceImpl implements CanonicalUrlService {
 
     @Override
     public Optional<String> resolve(Page page, ResolvedConfiguration configuration) {
+        LOG.debug("CanonicalUrlServiceImpl enter");
         if (page == null || configuration == null) {
             return Optional.empty();
         }
@@ -74,6 +78,7 @@ public class CanonicalUrlServiceImpl implements CanonicalUrlService {
                         return trusted;
                     }
                 } catch (RuntimeException ignored) {
+                    LOG.error("Operation failed", ignored);
                     // Fall through to path-based mapping.
                 }
             }
@@ -127,6 +132,7 @@ public class CanonicalUrlServiceImpl implements CanonicalUrlService {
             }
             return Optional.of(normalized.toString());
         } catch (IllegalArgumentException ex) {
+            LOG.error("Operation failed", ex);
             return Optional.empty();
         }
     }

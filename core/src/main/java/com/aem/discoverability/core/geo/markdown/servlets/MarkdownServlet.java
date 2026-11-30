@@ -18,11 +18,14 @@ import org.apache.sling.api.servlets.SlingSafeMethodsServlet;
 import org.apache.sling.servlets.annotations.SlingServletResourceTypes;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service={Servlet.class})
 @SlingServletResourceTypes(resourceTypes={"cq/Page"}, methods={"GET"}, extensions={"md"})
 public class MarkdownServlet
 extends SlingSafeMethodsServlet {
+    private static final Logger LOG = LoggerFactory.getLogger(MarkdownServlet.class);
     private static final long serialVersionUID = 1L;
     @Reference
     private ResolvedConfigurationService resolvedConfigurationService;
@@ -38,22 +41,27 @@ extends SlingSafeMethodsServlet {
         Resource resource = request.getResource();
         Optional resolved = this.resolvedConfigurationService.resolve(resource);
         if (resolved.isEmpty()) {
+            LOG.debug("Markdown 404 path={} reason=unresolved config", resource.getPath());
+            LOG.error("Markdown request failed path={}", resource.getPath());
             MarkdownServlet.sendErrorUncached(response, 404);
             return;
         }
         ResolvedConfiguration configuration = (ResolvedConfiguration)resolved.get();
         if (!configuration.isMarkdownEnabled()) {
+            LOG.debug("Markdown 404 path={} reason=feature off", resource.getPath());
             MarkdownServlet.sendErrorUncached(response, 404);
             return;
         }
         PageManager pageManager = (PageManager)request.getResourceResolver().adaptTo(PageManager.class);
         Page page2 = page = pageManager != null ? pageManager.getContainingPage(resource) : null;
         if (page == null) {
+            LOG.debug("Markdown 404 path={} reason=no page", resource.getPath());
             MarkdownServlet.sendErrorUncached(response, 404);
             return;
         }
         Optional<String> body = this.pageMarkdownGenerator.generate(page, configuration);
         if (body.isEmpty()) {
+            LOG.debug("Markdown 404 path={} reason=ineligible_or_limit", page.getPath());
             this.generationDiagnostics.emit(GenerationSupport.base((String)"markdown", (ResolvedConfiguration)configuration, (String)correlationId, (long)started).status("error").errorCategory("ineligible_or_limit").build());
             MarkdownServlet.sendErrorUncached(response, 404);
             return;

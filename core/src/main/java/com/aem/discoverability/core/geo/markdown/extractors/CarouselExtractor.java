@@ -5,6 +5,8 @@ import com.aem.discoverability.core.geo.markdown.util.ExtractorSupport;
 import java.util.Optional;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Emits an ASCII carousel outline. Image slides use {@code ![][imageN]} (defs at page end);
@@ -12,6 +14,7 @@ import org.osgi.service.component.annotations.Component;
  */
 @Component(service = {ComponentExtractor.class})
 public class CarouselExtractor implements ComponentExtractor {
+    private static final Logger LOG = LoggerFactory.getLogger(CarouselExtractor.class);
     @Override
     public boolean supports(String resourceType) {
         return ExtractorSupport.matches(resourceType, "carousel");
@@ -24,7 +27,17 @@ public class CarouselExtractor implements ComponentExtractor {
 
     @Override
     public Optional<String> extract(Resource component, MarkdownContext context) {
-        String ascii = ExtractorSupport.asciiStructure("Carousel", component, context);
-        return ascii.isEmpty() ? Optional.empty() : Optional.of(ascii);
+        try {
+            String ascii = ExtractorSupport.asciiStructure("Carousel", component, context);
+            if (ascii.isEmpty()) {
+                LOG.debug("Carousel extract empty path={}", component.getPath());
+                return Optional.empty();
+            }
+            LOG.debug("Carousel extract path={} bytes={}", component.getPath(), ascii.length());
+            return Optional.of(ascii);
+        } catch (RuntimeException e) {
+            LOG.error("Carousel extract failed path={}", component.getPath(), e);
+            return Optional.empty();
+        }
     }
 }

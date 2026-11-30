@@ -105,7 +105,50 @@ When **Enable Metadata in Markdown** is on, an ASCII Title/Description table fol
 +--------------------+----------------------------------------------------------------------------+
 ```
 
-Page body follows (supported components). Images use **reference-style** Markdown:
+### Tabs (horizontal ASCII)
+
+**Tabs** emit a **horizontal** nested ASCII diagram (N panels side-by-side). Full panel bodies live **once** inside the columns — the page walk does **not** re-extract tab children (avoids duplicate CF text).
+
+| Behavior | Detail |
+|---|---|
+| Layout | Equal-height columns; nested boxes for Text / Content Fragment / Image / Teaser |
+| Visibility | Tab 1 marked `(visible by default)`; others `(hidden until clicked)` |
+| Content Fragment | Loads `elementNames` from the DAM fragment (paragraph breaks preserved). Emphasis markers stripped inside the ASCII cells |
+| Images | `![][imageN]` (+ optional `alt: "…"`); defs at page end — never raw `file:` paths inside the diagram |
+| Width | Kept ~≤120 columns so browser `pre-wrap` does not wrap lines (wrap shatters borders) |
+| Borders | Box title / content / bottom rows share the same width; all tab bottoms align on one row |
+
+```markdown
+┌────────────────────────────────────────────────────────────────────────────────────┐
+│ Tabs (3)                                                                           │
+│ ────────────────────────────────────────────────────────────────────────────────── │
+│ ┌─ Tab 1: Overview ──────────┐  ┌─ Tab 2: Itinerary ─────────┐  ┌─ Tab 3: Gear ─┐ │
+│ │ (visible by default)       │  │ (hidden until clicked)     │  │ (hidden…)     │ │
+│ │ ┌─ Content Fragment ─────┐ │  │ ┌─ Content Fragment ─────┐ │  │ ┌─ Content ─┐ │ │
+│ │ │ Overview body…         │ │  │ │ Day 1 … Day 5 …        │ │  │ │ Gear list…│ │ │
+│ │ └────────────────────────┘ │  │ └────────────────────────┘ │  │ └───────────┘ │ │
+│ │ ┌─ Image ────────────────┐ │  │ ┌─ Image ────────────────┐ │  │               │ │
+│ │ │ ![][image0]            │ │  │ │ ![][image1]            │ │  │               │ │
+│ │ └────────────────────────┘ │  │ └────────────────────────┘ │  │               │ │
+│ └────────────────────────────┘  └────────────────────────────┘  └───────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Spot-check: `/content/wknd/us/en/adventures/ski-touring-mont-blanc.md`.
+
+### Carousel
+
+**Carousel** emits a compact ASCII slide outline. Image slides use `![][imageN]` in the outline (those images are not re-emitted while walking children). Teaser slides still walk for title / description / CTA / image refs.
+
+```markdown
++-------- Carousel ---------+
+| WKND Adventures
+| San Diego Surf Spots
+| ![][image0]
++---------------------------+
+```
+
+### Images (page-wide)
 
 ```markdown
 ![][image0]
@@ -120,6 +163,16 @@ Page body follows (supported components). Images use **reference-style** Markdow
 - Same URL reuses the same id; definitions are listed at the **end** of the page.
 - Experience Fragment nested images go through the same extractors.
 
+### Other components
+
+| Component | Behavior |
+|---|---|
+| Title | Heading; empty Title falls back to page title |
+| Text | Rich text → Markdown paragraphs |
+| Teaser | `jcr:description` / page-linked title; image ref; CTA link |
+| Content Fragment | Honors `elementNames`; adventure fields (`description`, `itinerary`, `gearList`, …); HTML paragraph breaks preserved outside ASCII tabs |
+| Experience Fragment | Walks variation; nested Tabs own their diagram (no child re-walk) |
+
 DAM override pages return the asset bytes as-is (no YAML / ASCII table / image rewrite).
 
 ## Notes
@@ -128,4 +181,5 @@ DAM override pages return the asset bytes as-is (no YAML / ASCII table / image r
 - Unsupported components are skipped (not fatal).
 - Over size/time limit → **404** (no truncated body).
 - Feature off / page not opted in / ineligible / missing `publicDomain` / bad DAM override → **404** `no-store`.
-- Code: `core/.../geo/markdown/`.
+- Code: `core/.../geo/markdown/` (`AsciiTabsDiagram`, `TabsExtractor`, `CarouselExtractor`, …).
+- WKND tree regression: [`wknd-us-en-regression.md`](wknd-us-en-regression.md).

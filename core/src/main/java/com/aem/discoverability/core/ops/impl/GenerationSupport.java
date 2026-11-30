@@ -8,11 +8,14 @@ import org.apache.sling.api.SlingHttpServletRequest;
 import com.aem.discoverability.core.ops.api.GenerationEvent;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 import com.aem.discoverability.core.seo.sitemap.services.impl.ProjectResolverImpl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Shared helpers for servlet/generator diagnostics.
  */
 public final class GenerationSupport {
+    private static final Logger LOG = LoggerFactory.getLogger(GenerationSupport.class);
 
     public static final String REQUEST_ATTR_CORRELATION = "discoverability.correlationId";
 
@@ -20,6 +23,7 @@ public final class GenerationSupport {
     }
 
     public static String correlationId(SlingHttpServletRequest request) {
+        LOG.debug("GenerationSupport enter");
         if (request == null) {
             return UUID.randomUUID().toString();
         }
@@ -37,6 +41,7 @@ public final class GenerationSupport {
 
     public static String projectLabel(ResolvedConfiguration configuration) {
         if (configuration == null) {
+            LOG.error("Generation support failure");
             return "";
         }
         String root = ProjectResolverImpl.normalizeRoot(configuration.getProjectRoot());

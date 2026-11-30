@@ -5,6 +5,8 @@ import org.osgi.service.component.annotations.Component;
 
 import com.aem.discoverability.core.seo.sitemap.api.ProjectResolution;
 import com.aem.discoverability.core.seo.sitemap.api.ProjectResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Resolves project root as the innermost content resource with {@code sling:configRef} / {@code cq:conf}.
@@ -12,10 +14,13 @@ import com.aem.discoverability.core.seo.sitemap.api.ProjectResolver;
  */
 @Component(service = ProjectResolver.class)
 public class ProjectResolverImpl implements ProjectResolver {
+    private static final Logger LOG = LoggerFactory.getLogger(ProjectResolverImpl.class);
 
     @Override
     public ProjectResolution resolve(Resource resource) {
+        LOG.debug("ProjectResolverImpl enter");
         if (resource == null) {
+            LOG.error("Project resolver failure");
             return ProjectResolution.none("resource is null");
         }
 

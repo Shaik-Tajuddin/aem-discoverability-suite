@@ -29,6 +29,7 @@ public class PageDiscoveryServiceImpl implements PageDiscoveryService {
     @Override
     public void discover(ResourceResolver resolver, ResolvedConfiguration configuration,
             PageBatchConsumer consumer) {
+        LOG.debug("PageDiscoveryServiceImpl enter");
         if (resolver == null || configuration == null || consumer == null) {
             return;
         }
@@ -40,7 +41,7 @@ public class PageDiscoveryServiceImpl implements PageDiscoveryService {
 
         PageManager pageManager = resolver.adaptTo(PageManager.class);
         if (pageManager == null) {
-            LOG.warn("PageManager unavailable; discovery skipped for {}", rootPath);
+            LOG.error("PageManager unavailable; discovery skipped for {}", rootPath);
             return;
         }
 

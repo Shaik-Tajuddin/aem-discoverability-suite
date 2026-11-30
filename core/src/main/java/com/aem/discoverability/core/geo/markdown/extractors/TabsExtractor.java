@@ -6,6 +6,8 @@ import com.aem.discoverability.core.geo.markdown.util.ExtractorSupport;
 import java.util.Optional;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Emits a horizontal nested ASCII Tabs diagram (N panels). Owns tab content — page walk
@@ -13,6 +15,7 @@ import org.osgi.service.component.annotations.Component;
  */
 @Component(service = {ComponentExtractor.class})
 public class TabsExtractor implements ComponentExtractor {
+    private static final Logger LOG = LoggerFactory.getLogger(TabsExtractor.class);
     @Override
     public boolean supports(String resourceType) {
         return ExtractorSupport.matches(resourceType, "tabs");
@@ -25,7 +28,17 @@ public class TabsExtractor implements ComponentExtractor {
 
     @Override
     public Optional<String> extract(Resource component, MarkdownContext context) {
-        String ascii = AsciiTabsDiagram.render(component, context);
-        return ascii.isEmpty() ? Optional.empty() : Optional.of(ascii);
+        try {
+            String ascii = AsciiTabsDiagram.render(component, context);
+            if (ascii.isEmpty()) {
+                LOG.debug("Tabs extract empty path={}", component.getPath());
+                return Optional.empty();
+            }
+            LOG.debug("Tabs extract path={} bytes={}", component.getPath(), ascii.length());
+            return Optional.of(ascii);
+        } catch (RuntimeException e) {
+            LOG.error("Tabs extract failed path={}", component.getPath(), e);
+            return Optional.empty();
+        }
     }
 }

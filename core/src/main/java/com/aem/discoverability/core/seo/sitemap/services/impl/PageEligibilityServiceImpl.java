@@ -13,19 +13,24 @@ import com.aem.discoverability.core.seo.sitemap.api.PageEligibilityService;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 import com.day.cq.replication.ReplicationStatus;
 import com.day.cq.wcm.api.Page;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Shared eligibility checks in guide order; returns structured exclusion reasons.
  */
 @Component(service = PageEligibilityService.class)
 public class PageEligibilityServiceImpl implements PageEligibilityService {
+    private static final Logger LOG = LoggerFactory.getLogger(PageEligibilityServiceImpl.class);
 
     @Reference
     private CanonicalUrlService canonicalUrlService;
 
     @Override
     public EligibilityResult evaluate(Page page, ResolvedConfiguration configuration) {
+        LOG.debug("PageEligibilityServiceImpl enter");
         if (page == null || configuration == null) {
+            LOG.error("Page eligibility failure");
             return EligibilityResult.excluded("", ExclusionReason.INVALID, "page or configuration missing");
         }
 

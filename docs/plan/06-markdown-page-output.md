@@ -99,15 +99,17 @@ This is easier to represent than a page where critical information is embedded o
 
 | Component | Expected Markdown behavior |
 |---|---|
-| Title | Heading with appropriate level |
-| Text | Plain text paragraphs |
+| Title | Heading with appropriate level; empty Title falls back to page title |
+| Text | Plain text paragraphs (HTML → Markdown with paragraph breaks) |
 | Image | Reference-style `![][imageN]`; URL listed at end of page |
 | List | Ordered/unordered Markdown list |
 | Teaser | Image from `fileReference` (same ref style), heading, summary, `linkURL` CTA |
 | Accordion | Heading and body content in readable sequence |
 | Table | Markdown table when structure is suitable |
-| Content Fragment | Explicitly approved fields only |
+| Content Fragment | Explicitly approved fields / `elementNames` only; paragraph breaks preserved |
 | Experience Fragment | Traverse approved child components within depth limits |
+| Tabs | Horizontal nested ASCII (equal-height columns); panel bodies once inside the diagram; nested images as `![][imageN]` |
+| Carousel | Compact ASCII slide outline; image slides as `![][imageN]`; teaser slide bodies still walked |
 
 Unsupported components should be skipped with diagnostics. The system must never serialize all JCR properties as a fallback.
 
@@ -182,7 +184,9 @@ Use supported components and follow the author checklist above. Enable **Markdow
 
 - [ ] Response has a Markdown content type.
 - [ ] YAML front matter includes `title`, `canonical_url`, `language`, `last_updated`.
-- [ ] Images use `![][imageN]` with definitions at the end (not inline `![](url)`).
+- [ ] Images use `![][imageN]` with definitions at the end (not inline `![](url)` or `file:` inside Tabs/Carousel ASCII).
+- [ ] Tabs diagram is horizontal, equal-height, and does not duplicate panel CF text below the diagram.
+- [ ] Carousel image slides appear as `![][imageN]` in the outline (not duplicated by the walk).
 - [ ] Unsupported components are skipped safely.
 - [ ] No raw JCR properties or internal paths are present.
 - [ ] References are public and within allowed boundaries.

@@ -55,6 +55,7 @@ public class MarkdownPageComponentsDatasourceServlet extends SlingSafeMethodsSer
             }
             request.setAttribute(DataSource.class.getName(), buildDataSource(itemPath, request));
         } catch (Exception e) {
+            LOG.error("Operation failed", e);
             LOG.debug("Failed to build markdown exclude datasource: {}", e.getMessage());
             List<Resource> empty = new ArrayList<>();
             request.setAttribute(DataSource.class.getName(), new SimpleDataSource(empty.iterator()));

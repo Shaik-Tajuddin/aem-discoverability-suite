@@ -14,9 +14,15 @@ public class GenerationDiagnosticsImpl implements GenerationDiagnostics {
 
     @Override
     public void emit(GenerationEvent event) {
+        LOG.debug("GenerationDiagnosticsImpl enter");
         if (event == null) {
+            LOG.error("Generation diagnostics emit skipped: null event");
             return;
         }
-        LOG.info("{}", event.toJson());
+        if ("error".equals(event.getStatus())) {
+            LOG.error("{}", event.toJson());
+        } else {
+            LOG.info("{}", event.toJson());
+        }
     }
 }

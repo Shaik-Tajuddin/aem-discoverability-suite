@@ -18,6 +18,7 @@ Use a real pilot tree (WKND or customer site) with CA Config pointing at that pr
 | 3 | `GET /sitemap.xml` → well-formed XML; locs are absolute canonical HTTPS | |
 | 4 | If partitioned: `GET /sitemap-0.xml` returns urlset | |
 | 5 | Eligible page with Markdown Export Enabled: `GET /…/page.md` → Markdown (YAML front matter; ref-style images); off/ineligible → 404 | |
+| 5b | Page with Tabs/Carousel (e.g. WKND mont-blanc): horizontal Tabs ASCII equal-height, CF once, images `![][imageN]`; Carousel outline uses image refs | |
 | 6 | `GET /llms.txt` → site H1/summary; links absolute + eligible only | |
 | 7 | HTML page view-source: one `application/ld+json` graph when JSON-LD on | |
 | 8 | No cross-project URLs in sitemap / llms / JSON-LD | |

@@ -2,15 +2,24 @@ package com.aem.discoverability.core.aeo.jsonld.serialization;
 
 import java.util.Collection;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class JsonLdSafeJson {
+    private static final Logger LOG = LoggerFactory.getLogger(JsonLdSafeJson.class);
     private JsonLdSafeJson() {
     }
 
     public static String stringify(Object value) {
-        StringBuilder out = new StringBuilder();
-        JsonLdSafeJson.write(out, value);
-        return out.toString();
+        LOG.debug("JsonLdSafeJson enter");
+        try {
+            StringBuilder out = new StringBuilder();
+            JsonLdSafeJson.write(out, value);
+            return out.toString();
+        } catch (RuntimeException e) {
+            LOG.error("JSON-LD safe JSON stringify failed", e);
+            throw e;
+        }
     }
 
     private static void write(StringBuilder out, Object value) {

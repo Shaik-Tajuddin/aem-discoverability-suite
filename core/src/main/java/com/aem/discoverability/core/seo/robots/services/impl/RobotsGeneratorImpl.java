@@ -12,15 +12,19 @@ import org.osgi.service.component.annotations.Reference;
 import com.aem.discoverability.core.seo.robots.api.DomainPolicy;
 import com.aem.discoverability.core.seo.robots.services.RobotsGenerator;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service = RobotsGenerator.class)
 public class RobotsGeneratorImpl implements RobotsGenerator {
+    private static final Logger LOG = LoggerFactory.getLogger(RobotsGeneratorImpl.class);
 
     @Reference
     private DomainPolicy domainPolicy;
 
     @Override
     public String generate(ResolvedConfiguration configuration) {
+        LOG.debug("RobotsGeneratorImpl enter");
         if (configuration == null || !configuration.isRobotsEnabled()) {
             return "";
         }
@@ -77,6 +81,7 @@ public class RobotsGeneratorImpl implements RobotsGenerator {
             }
             return Optional.of(raw);
         } catch (IllegalArgumentException ex) {
+            LOG.error("Operation failed", ex);
             return Optional.empty();
         }
     }

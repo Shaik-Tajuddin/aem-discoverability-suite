@@ -6,10 +6,13 @@ import com.aem.discoverability.core.geo.markdown.util.ExtractorSupport;
 import java.util.Optional;
 import org.apache.sling.api.resource.Resource;
 import org.osgi.service.component.annotations.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service={ComponentExtractor.class})
 public class TextExtractor
 implements ComponentExtractor {
+    private static final Logger LOG = LoggerFactory.getLogger(TextExtractor.class);
     @Override
     public boolean supports(String resourceType) {
         return ExtractorSupport.matches(resourceType, "text");
@@ -22,11 +25,16 @@ implements ComponentExtractor {
 
     @Override
     public Optional<String> extract(Resource component, MarkdownContext context) {
-        String text = ExtractorSupport.plainText((String)component.getValueMap().get("text", (Object)""));
-        if (text.isEmpty()) {
+        try {
+            String text = ExtractorSupport.plainText((String)component.getValueMap().get("text", (Object)""));
+            if (text.isEmpty()) {
+                LOG.debug("Text extract empty path={}", component.getPath());
+                return Optional.empty();
+            }
+            return Optional.of(text + "\n\n");
+        } catch (RuntimeException e) {
+            LOG.error("TextExtractor extract failed path={}", component.getPath(), e);
             return Optional.empty();
         }
-        return Optional.of(text + "\n\n");
-    }
 }
-
+}

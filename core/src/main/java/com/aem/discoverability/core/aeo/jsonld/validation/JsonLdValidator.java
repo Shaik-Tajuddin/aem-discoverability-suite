@@ -5,15 +5,20 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class JsonLdValidator {
+    private static final Logger LOG = LoggerFactory.getLogger(JsonLdValidator.class);
     private static final Set<String> SUPPORTED = Set.of("Organization", "WebSite", "WebPage", "BreadcrumbList", "Article", "FAQPage");
 
     private JsonLdValidator() {
     }
 
     public static boolean isValid(Map<String, Object> node) {
+        LOG.debug("JsonLdValidator enter");
         if (node == null) {
+            LOG.error("JSON-LD validation failure");
             return false;
         }
         String type = StringUtils.trimToEmpty((String)JsonLdValidator.stringVal(node.get("@type")));

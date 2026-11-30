@@ -9,18 +9,23 @@ import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service={ComponentExtractorRegistry.class})
 public class ComponentExtractorRegistry {
+    private static final Logger LOG = LoggerFactory.getLogger(ComponentExtractorRegistry.class);
     private final List<ComponentExtractor> extractors = new ArrayList<ComponentExtractor>();
 
     @Reference(service=ComponentExtractor.class, cardinality=ReferenceCardinality.MULTIPLE, policy=ReferencePolicy.DYNAMIC, bind="bindExtractor", unbind="unbindExtractor")
     public synchronized void bindExtractor(ComponentExtractor extractor) {
         this.extractors.add(extractor);
+        LOG.debug("Bound markdown extractor {}", extractor.getClass().getName());
     }
 
     protected synchronized void unbindExtractor(ComponentExtractor extractor) {
         this.extractors.remove(extractor);
+        LOG.debug("Unbound markdown extractor {}", extractor.getClass().getName());
     }
 
     public synchronized Optional<ComponentExtractor> select(String resourceType) {
@@ -36,6 +41,8 @@ public class ComponentExtractorRegistry {
         int best = ((ComponentExtractor)matches.get(0)).rank();
         long bestCount = matches.stream().filter(e -> e.rank() == best).count();
         if (bestCount != 1L) {
+            LOG.debug("Ambiguous markdown extractors for type={} count={}", resourceType, bestCount);
+            LOG.error("Ambiguous markdown extractors for type={}", resourceType);
             return Optional.empty();
         }
         return Optional.of((ComponentExtractor)matches.get(0));

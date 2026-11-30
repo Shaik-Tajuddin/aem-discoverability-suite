@@ -61,6 +61,7 @@ public class PageMarkdownGeneratorImpl implements PageMarkdownGenerator {
 
     @Override
     public Optional<String> generate(Page page, ResolvedConfiguration configuration) {
+        LOG.debug("PageMarkdownGeneratorImpl enter");
         if (page == null || configuration == null || !configuration.isMarkdownEnabled()) {
             return Optional.empty();
         }
@@ -94,7 +95,7 @@ public class PageMarkdownGeneratorImpl implements PageMarkdownGenerator {
         }
         walk(content, context, 0, md);
         if (context.timeExceeded()) {
-            LOG.warn("Markdown generation timed out for {}", page.getPath());
+            LOG.error("Markdown generation timed out for {}", page.getPath());
             return Optional.empty();
         }
         // Catch-all: any leftover inline images from extractors → reference style.
@@ -191,6 +192,7 @@ public class PageMarkdownGeneratorImpl implements PageMarkdownGenerator {
             try (InputStream in = ((Binary) raw).getStream()) {
                 return in == null ? null : in.readAllBytes();
             } catch (Exception e) {
+                LOG.error("Operation failed", e);
                 return null;
             }
         }
@@ -204,6 +206,7 @@ public class PageMarkdownGeneratorImpl implements PageMarkdownGenerator {
         try (InputStream in = stream) {
             return in.readAllBytes();
         } catch (IOException e) {
+            LOG.error("Operation failed", e);
             return null;
         }
     }

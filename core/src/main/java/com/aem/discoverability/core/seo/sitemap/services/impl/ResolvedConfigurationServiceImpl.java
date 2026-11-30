@@ -18,12 +18,15 @@ import com.aem.discoverability.core.seo.sitemap.api.ProjectResolver;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfigurationService;
 import com.aem.discoverability.core.seo.sitemap.configs.SitemapConfig;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Assembles an immutable configuration snapshot after fail-closed project resolution.
  */
 @Component(service = ResolvedConfigurationService.class)
 public class ResolvedConfigurationServiceImpl implements ResolvedConfigurationService {
+    private static final Logger LOG = LoggerFactory.getLogger(ResolvedConfigurationServiceImpl.class);
 
     @Reference
     private ProjectResolver projectResolver;
@@ -36,8 +39,10 @@ public class ResolvedConfigurationServiceImpl implements ResolvedConfigurationSe
 
     @Override
     public Optional<ResolvedConfiguration> resolve(Resource resource) {
+        LOG.debug("ResolvedConfigurationServiceImpl enter");
         ProjectResolution resolution = projectResolver.resolve(resource);
         if (!resolution.isResolved()) {
+            LOG.error("Resolved configuration failure");
             return Optional.empty();
         }
 

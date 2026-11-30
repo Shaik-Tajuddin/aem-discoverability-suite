@@ -14,11 +14,14 @@ import com.day.cq.wcm.api.Page;
 import com.day.cq.wcm.api.PageManager;
 import com.day.cq.wcm.api.components.Component;
 import com.day.cq.wcm.api.components.ComponentManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Walks a page (or {@code jcr:content}) and collects typed components for the exclude dropdown.
  */
 public final class MarkdownExcludableComponentCollector {
+    private static final Logger LOG = LoggerFactory.getLogger(MarkdownExcludableComponentCollector.class);
 
     private static final int MAX_ITEMS = 200;
     static final int PREVIEW_MAX = 40;
@@ -29,10 +32,12 @@ public final class MarkdownExcludableComponentCollector {
     public static List<ExcludableComponent> collect(Resource pageOrContent) {
         Resource content = resolveContent(pageOrContent);
         if (content == null) {
+            LOG.error("Markdown exclude collect: missing jcr:content");
             return Collections.emptyList();
         }
         List<ExcludableComponent> out = new ArrayList<>();
         walk(content, "", 0, out, content.getResourceResolver());
+        LOG.debug("Markdown exclude datasource items={} for {}", out.size(), content.getPath());
         return Collections.unmodifiableList(out);
     }
 

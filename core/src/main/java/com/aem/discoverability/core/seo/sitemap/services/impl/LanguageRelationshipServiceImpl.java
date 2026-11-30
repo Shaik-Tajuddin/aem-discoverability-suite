@@ -140,6 +140,7 @@ public class LanguageRelationshipServiceImpl implements LanguageRelationshipServ
                 }
             }
         } catch (RuntimeException ex) {
+            LOG.error("Operation failed", ex);
             LOG.debug("LanguageManager adjacent lookup failed for {}", page.getPath(), ex);
         }
     }

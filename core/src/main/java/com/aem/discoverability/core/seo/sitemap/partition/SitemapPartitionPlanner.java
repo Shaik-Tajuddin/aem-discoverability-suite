@@ -18,9 +18,12 @@ import java.util.List;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service={SitemapPartitionPlanner.class})
 public class SitemapPartitionPlanner {
+    private static final Logger LOG = LoggerFactory.getLogger(SitemapPartitionPlanner.class);
     public static final int HARD_MAX_URLS = 50000;
     public static final long HARD_MAX_BYTES = 0x3200000L;
     @Reference
@@ -33,6 +36,11 @@ public class SitemapPartitionPlanner {
     private LanguageRelationshipService languageRelationshipService;
 
     public SitemapPartitionPlan plan(ResourceResolver resolver, ResolvedConfiguration configuration) {
+        LOG.debug("SitemapPartitionPlanner enter");
+        if (resolver == null || configuration == null) {
+            LOG.error("Sitemap partition plan failed: null resolver or configuration");
+            return new SitemapPartitionPlan(List.of(), HARD_MAX_URLS);
+        }
         List<SitemapEntry> entries = this.collect(resolver, configuration);
         entries.sort(Comparator.comparing(SitemapEntry::getPath));
         int maxUrls = SitemapPartitionPlanner.effectiveMaxUrls(configuration, entries);

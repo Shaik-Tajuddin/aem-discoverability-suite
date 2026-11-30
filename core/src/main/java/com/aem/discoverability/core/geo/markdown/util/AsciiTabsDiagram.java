@@ -9,6 +9,8 @@ import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ValueMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Horizontal nested ASCII diagram for Core Components Tabs — N panels side-by-side.
@@ -16,8 +18,13 @@ import org.apache.sling.api.resource.ValueMap;
  * Images use {@code ![][imageN]} refs (defs at page end).
  */
 public final class AsciiTabsDiagram {
-    /** Inner content width of each tab column. */
-    private static final int COL_INNER = 36;
+    private static final Logger LOG = LoggerFactory.getLogger(AsciiTabsDiagram.class);
+    /**
+     * Inner content width of each tab column.
+     * Keep overall diagram under ~120 cols so browser {@code pre-wrap} does not wrap lines
+     * (wrap destroys ASCII borders).
+     */
+    private static final int COL_INNER = 32;
     private static final int MAX_BLOCKS_PER_TAB = 40;
     private static final int MAX_DEPTH = 6;
     /** High enough for long CF itineraries; still bounded for runaway HTML. */
@@ -33,12 +40,32 @@ public final class AsciiTabsDiagram {
     public static String render(Resource tabs, MarkdownContext context) {
         List<Resource> panels = panelsOf(tabs);
         if (panels.isEmpty()) {
+            LOG.debug("Tabs diagram empty (no panels) path={}", tabs != null ? tabs.getPath() : null);
+            LOG.error("Tabs diagram empty path={}", tabs != null ? tabs.getPath() : null);
             return "";
         }
         int colInner = COL_INNER;
+        List<String> headers = new ArrayList<>();
+        List<List<String>> inners = new ArrayList<>();
+        int maxInner = 0;
+        for (int i = 0; i < panels.size(); i++) {
+            String[] built = buildTabInner(i, panels.get(i), colInner, context);
+            headers.add(built[0]);
+            List<String> inner = new ArrayList<>();
+            for (int k = 1; k < built.length; k++) {
+                inner.add(built[k]);
+            }
+            maxInner = Math.max(maxInner, inner.size());
+            inners.add(inner);
+        }
+        // Equal-height tab boxes so side borders run full height (no gaps beside taller tabs).
         List<List<String>> columns = new ArrayList<>();
         for (int i = 0; i < panels.size(); i++) {
-            columns.add(buildTabColumn(i, panels.get(i), colInner, context));
+            List<String> inner = inners.get(i);
+            while (inner.size() < maxInner) {
+                inner.add("");
+            }
+            columns.add(boxFixed(headers.get(i), inner, colInner));
         }
         List<String> row = joinHorizontal(columns, "  ");
         List<String> framed = frame("Tabs (" + panels.size() + ")", row);
@@ -50,15 +77,15 @@ public final class AsciiTabsDiagram {
         return sb.toString();
     }
 
-    private static List<String> buildTabColumn(int index, Resource panel, int colInner, MarkdownContext context) {
+    /** Returns header at [0], then inner content lines (not yet wrapped in the tab box). */
+    private static String[] buildTabInner(int index, Resource panel, int colInner, MarkdownContext context) {
         String title = ExtractorSupport.panelLabel(panel);
         if (StringUtils.isBlank(title)) {
             title = "Panel";
         }
         String header = "Tab " + (index + 1) + ": " + title;
-        String visibility = index == 0 ? "(visible by default)" : "(hidden until clicked)";
         List<String> inner = new ArrayList<>();
-        inner.add(visibility);
+        inner.add(index == 0 ? "(visible by default)" : "(hidden until clicked)");
         List<Block> blocks = new ArrayList<>();
         String panelRt = panel.getResourceType();
         if (ExtractorSupport.isContentComponent(panelRt) && !ExtractorSupport.isLayoutContainer(panelRt)
@@ -77,7 +104,12 @@ public final class AsciiTabsDiagram {
         if (blocks.isEmpty()) {
             inner.add("(empty)");
         }
-        return boxFixed(header, inner, colInner);
+        String[] out = new String[inner.size() + 1];
+        out[0] = header;
+        for (int i = 0; i < inner.size(); i++) {
+            out[i + 1] = inner.get(i);
+        }
+        return out;
     }
 
     private static List<String> joinHorizontal(List<List<String>> columns, String gap) {
@@ -99,8 +131,9 @@ public final class AsciiTabsDiagram {
             for (String line : col) {
                 p.add(line + " ".repeat(Math.max(0, w - displayLen(line))));
             }
+            // Columns are equal height after tab padding; keep borderful blank if needed.
             while (p.size() < height) {
-                p.add(" ".repeat(w));
+                p.add("│" + " ".repeat(Math.max(0, w - 2)) + "│");
             }
             padded.add(p);
         }
@@ -209,6 +242,7 @@ public final class AsciiTabsDiagram {
         ValueMap vm = component.getValueMap();
         if (ExtractorSupport.matches(rt, "text")) {
             String text = ExtractorSupport.richTextToMarkdown(vm.get("text", ""));
+            text = StringUtils.replace(StringUtils.replace(text, "**", ""), "*", "");
             if (text.isEmpty()) {
                 return Optional.empty();
             }
@@ -239,6 +273,9 @@ public final class AsciiTabsDiagram {
         if (ExtractorSupport.matches(rt, "contentfragment") || ExtractorSupport.matches(rt, "contentfragmentlist")) {
             List<String> lines = new ArrayList<>();
             String body = cfBody(component, context);
+            // Strip md emphasis — inside ASCII boxes it only burns width / looks noisy.
+            body = StringUtils.replace(body, "**", "");
+            body = StringUtils.replace(body, "*", "");
             if (StringUtils.isNotBlank(body)) {
                 lines.addAll(wrapParagraphs(body, textWidth));
             }
@@ -340,11 +377,18 @@ public final class AsciiTabsDiagram {
         return lines;
     }
 
+    /**
+     * Fixed-width box. All sides are {@code w + 4} characters:
+     * {@code │ } + cell({@code w}) + {@code  │}.
+     * shortcut: title row used to be 2 chars short (w+2), which broke nested borders.
+     */
     private static List<String> boxFixed(String title, List<String> content, int inner) {
         int w = Math.max(12, inner);
         List<String> out = new ArrayList<>();
         String titleBit = truncate(title, Math.max(6, w - 4));
-        out.add("┌─ " + titleBit + " " + "─".repeat(Math.max(0, w - 3 - displayLen(titleBit))) + "┐");
+        // ┌─ title ──…─┐  → inside length w+2, total line w+4 (matches content/bottom)
+        int titleDashes = Math.max(0, (w + 2) - 3 - displayLen(titleBit));
+        out.add("┌─ " + titleBit + " " + "─".repeat(titleDashes) + "┐");
         for (String line : content) {
             for (String wrapped : line.split("\n", -1)) {
                 String cell = displayLen(wrapped) > w ? truncate(wrapped, w) : wrapped;

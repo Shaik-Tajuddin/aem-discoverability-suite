@@ -19,9 +19,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ValueMap;
 import org.osgi.service.component.annotations.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service = {ComponentExtractor.class})
 public class ContentFragmentExtractor implements ComponentExtractor {
+    private static final Logger LOG = LoggerFactory.getLogger(ContentFragmentExtractor.class);
     private static final Set<String> TITLE_KEYS = Set.of("jcr:title", "title");
     private static final Set<String> SKIP_KEYS = Set.of(
             "jcr:primaryType", "jcr:mixinTypes", "sling:resourceType", "sling:resourceSuperType",
@@ -91,6 +94,7 @@ public class ContentFragmentExtractor implements ComponentExtractor {
             }
         }
         if (md.length() == 0) {
+            LOG.debug("CF extract empty path={}", component.getPath());
             context.skipped(component.getResourceType(), "no approved CF fields");
             return Optional.empty();
         }
@@ -153,6 +157,7 @@ public class ContentFragmentExtractor implements ComponentExtractor {
                 fields.put("title", ExtractorSupport.plainText(session.getProperty(propPath).getString()));
             }
         } catch (RepositoryException ignored) {
+            LOG.error("Operation failed", ignored);
             // leave title unset
         }
     }

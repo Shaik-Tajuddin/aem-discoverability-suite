@@ -10,11 +10,14 @@ import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ValueMap;
 
 import com.aem.discoverability.core.seo.sitemap.api.DiscoverabilityPageProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Page-level component exclude matching for Markdown walks.
  */
 public final class MarkdownExcludeSupport {
+    private static final Logger LOG = LoggerFactory.getLogger(MarkdownExcludeSupport.class);
 
     private MarkdownExcludeSupport() {
     }
@@ -49,10 +52,13 @@ public final class MarkdownExcludeSupport {
                 continue;
             }
             if (entry.equals(name) || entry.equals(relative)) {
+                LOG.debug("Markdown exclude match path={} entry={}", resource.getPath(), entry);
+                LOG.error("Markdown component excluded path={}", resource.getPath());
                 return true;
             }
             String componentName = componentNameFromEntry(entry);
             if (componentName != null && ExtractorSupport.matches(type, componentName)) {
+                LOG.debug("Markdown exclude match path={} type={} entry={}", resource.getPath(), type, entry);
                 return true;
             }
         }

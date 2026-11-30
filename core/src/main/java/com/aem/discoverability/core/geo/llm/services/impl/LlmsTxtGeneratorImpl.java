@@ -18,10 +18,13 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component(service={LlmsTxtGenerator.class})
 public class LlmsTxtGeneratorImpl
 implements LlmsTxtGenerator {
+    private static final Logger LOG = LoggerFactory.getLogger(LlmsTxtGeneratorImpl.class);
     static final String DEFAULT_SECTION = "Pages";
     @Reference
     private PageDiscoveryService pageDiscoveryService;
@@ -32,24 +35,30 @@ implements LlmsTxtGenerator {
 
     @Override
     public Optional<String> generate(ResourceResolver resolver, ResolvedConfiguration configuration) {
-        int maxBytes;
-        String body;
-        byte[] bytes;
-        if (resolver == null || configuration == null || !configuration.isLlmsEnabled()) {
+        try {
+            LOG.debug("LlmsTxtGeneratorImpl enter");
+            int maxBytes;
+            String body;
+            byte[] bytes;
+            if (resolver == null || configuration == null || !configuration.isLlmsEnabled()) {
+                return Optional.empty();
+            }
+            List<SectionDef> sectionDefs = LlmsTxtGeneratorImpl.parseSections(configuration.getLlmsSections());
+            List<LinkEntry> links = this.collect(resolver, configuration, sectionDefs);
+            links.sort(Comparator.comparing(LinkEntry::sectionOrder).thenComparing(LinkEntry::path));
+            int maxLinks = configuration.getLlmsMaxLinks();
+            if (links.size() > maxLinks) {
+                links = links.subList(0, maxLinks);
+            }
+            if ((bytes = (body = LlmsTxtGeneratorImpl.render(configuration, sectionDefs, links)).getBytes(StandardCharsets.UTF_8)).length > (maxBytes = configuration.getLlmsMaxOutputBytes())) {
+                return Optional.empty();
+            }
+            return Optional.of(body);
+            } catch (RuntimeException e) {
+            LOG.error("LlmsTxtGeneratorImpl generate failed", e);
             return Optional.empty();
         }
-        List<SectionDef> sectionDefs = LlmsTxtGeneratorImpl.parseSections(configuration.getLlmsSections());
-        List<LinkEntry> links = this.collect(resolver, configuration, sectionDefs);
-        links.sort(Comparator.comparing(LinkEntry::sectionOrder).thenComparing(LinkEntry::path));
-        int maxLinks = configuration.getLlmsMaxLinks();
-        if (links.size() > maxLinks) {
-            links = links.subList(0, maxLinks);
-        }
-        if ((bytes = (body = LlmsTxtGeneratorImpl.render(configuration, sectionDefs, links)).getBytes(StandardCharsets.UTF_8)).length > (maxBytes = configuration.getLlmsMaxOutputBytes())) {
-            return Optional.empty();
-        }
-        return Optional.of(body);
-    }
+}
 
     private List<LinkEntry> collect(ResourceResolver resolver, ResolvedConfiguration configuration, List<SectionDef> sectionDefs) {
         ArrayList<LinkEntry> links = new ArrayList<LinkEntry>();

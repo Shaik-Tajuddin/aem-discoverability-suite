@@ -8,8 +8,11 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.Resource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class ExtractorSupport {
+    private static final Logger LOG = LoggerFactory.getLogger(ExtractorSupport.class);
     private static final Pattern TAGS = Pattern.compile("<[^>]+>");
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final int ASCII_MAX_WIDTH = 78;
@@ -159,6 +162,9 @@ public final class ExtractorSupport {
         List<String> lines = new ArrayList<>();
         collectStructureLines(container, kind, 0, lines, context);
         if (lines.isEmpty()) {
+            LOG.debug("ASCII structure empty kind={} path={}", kind,
+                    container != null ? container.getPath() : null);
+            LOG.error("ASCII structure empty kind={}", kind);
             return "";
         }
         // drop the root kind line's children-only: first lines are panel rows; kind is box title

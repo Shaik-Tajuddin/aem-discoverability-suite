@@ -4,13 +4,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class JsonLdEntityRegistry {
+    private static final Logger LOG = LoggerFactory.getLogger(JsonLdEntityRegistry.class);
     private final Map<String, Map<String, Object>> byId = new LinkedHashMap<String, Map<String, Object>>();
     private final List<Map<String, Object>> anonymous = new ArrayList<Map<String, Object>>();
 
     public boolean register(Map<String, Object> node) {
+        LOG.debug("JsonLdEntityRegistry enter");
         if (node == null || node.isEmpty()) {
+            LOG.error("JSON-LD entity registry failure");
             return false;
         }
         Object id = node.get("@id");

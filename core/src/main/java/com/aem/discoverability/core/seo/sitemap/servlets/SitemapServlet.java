@@ -34,6 +34,7 @@ extends SlingSafeMethodsServlet {
     private GenerationDiagnostics generationDiagnostics;
 
     protected void doGet(SlingHttpServletRequest request, SlingHttpServletResponse response) throws IOException {
+        LOG.debug("SitemapServlet enter");
         Optional<String> body;
         long started = System.currentTimeMillis();
         String correlationId = GenerationSupport.correlationId((SlingHttpServletRequest)request);
@@ -89,6 +90,7 @@ extends SlingSafeMethodsServlet {
             return value >= 0 ? Integer.valueOf(value) : null;
         }
         catch (NumberFormatException ex) {
+            LOG.error("Operation failed", ex);
             return null;
         }
     }

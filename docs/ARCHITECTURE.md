@@ -218,7 +218,7 @@ sequenceDiagram
 - URLs are externalized through the Externalizer and resource resolver mapping (`/etc/map`).
 - Sitemap `lastmod` = last replication date; split into a sitemap index at 50,000 URLs or 50 MB.
 
-**Markdown (v1 component set).** Title, Text, Image, List, Teaser, Container traversal. Proxy components resolve through the `sling:resourceSuperType` chain. Unsupported components are skipped and reported as per-page coverage. Auto-generated output starts with YAML front matter (`title`, `canonical_url`, `language`, `last_updated`); optional ASCII Title/Description table; images use reference-style `![][imageN]` with URLs at the end of the page. Pages are opt-in via the Markdown Export page-properties tab. Customers add extractors through the Component Extractor SPI.
+**Markdown (v1 component set).** Title, Text, Image, List, Teaser, Content Fragment, Experience Fragment, Tabs, Carousel, Accordion, Container/layout traversal. Proxy components resolve through the `sling:resourceSuperType` chain. Unsupported components are skipped and reported as per-page coverage. Auto-generated output starts with YAML front matter (`title`, `canonical_url`, `language`, `last_updated`); optional ASCII Title/Description table; images use reference-style `![][imageN]` with URLs at the end of the page. **Tabs** render as a horizontal nested ASCII diagram that owns panel bodies (no duplicate walk). **Carousel** emits a compact slide outline with image refs; teaser slides still walk. Pages are opt-in via the Markdown Export page-properties tab. Customers add extractors through the Component Extractor SPI. See [`docs/features/markdown/README.md`](features/markdown/README.md).
 
 ---
 

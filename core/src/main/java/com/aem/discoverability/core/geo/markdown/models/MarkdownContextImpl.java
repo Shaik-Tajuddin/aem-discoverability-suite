@@ -119,6 +119,9 @@ public final class MarkdownContextImpl implements MarkdownContext {
     @Override
     public void skipped(String resourceType, String reason) {
         LOG.debug("Markdown skip type={} reason={}", resourceType, reason);
+        if ("max references".equals(reason) || "unsafe image path".equals(reason)) {
+            LOG.error("Markdown skip type={} reason={}", resourceType, reason);
+        }
     }
 
     @Override

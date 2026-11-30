@@ -28,6 +28,7 @@ implements SitemapGenerator {
 
     @Override
     public Optional<String> generateIndex(ResourceResolver resolver, ResolvedConfiguration configuration) {
+        LOG.debug("SitemapGeneratorImpl enter");
         if (!SitemapGeneratorImpl.isEnabled(configuration)) {
             return Optional.empty();
         }

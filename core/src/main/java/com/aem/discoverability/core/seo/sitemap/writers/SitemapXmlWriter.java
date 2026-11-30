@@ -6,14 +6,18 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class SitemapXmlWriter {
+    private static final Logger LOG = LoggerFactory.getLogger(SitemapXmlWriter.class);
     private static final DateTimeFormatter LASTMOD = DateTimeFormatter.ISO_OFFSET_DATE_TIME.withZone(ZoneOffset.UTC);
 
     private SitemapXmlWriter() {
     }
 
     public static String writeIndex(List<String> partitionLocs) {
+        LOG.debug("SitemapXmlWriter enter");
         StringBuilder xml = new StringBuilder(256 + partitionLocs.size() * 128);
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         xml.append("<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
@@ -58,6 +62,7 @@ public final class SitemapXmlWriter {
 
     static String escape(String value) {
         if (value == null || value.isEmpty()) {
+            LOG.error("Sitemap XML writer failure");
             return "";
         }
         StringBuilder out = new StringBuilder(value.length() + 16);

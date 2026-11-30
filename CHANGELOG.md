@@ -14,12 +14,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Default YAML front matter on auto-generated Markdown: `title`, `canonical_url`, `language`, `last_updated` (skipped for DAM override).
 - Optional ASCII Title/Description metadata table when `discoverabilityMarkdownIncludeMetadata` is true.
 - Reference-style images (`![][imageN]` + end-of-page `[imageN]: url`) for Image and Teaser assets, with a catch-all rewrite of inline `![](url)`.
+- **Tabs** horizontal nested ASCII diagram (`AsciiTabsDiagram` / `TabsExtractor`): N equal-height panels, CF/`elementNames` bodies once inside columns, nested images as `![][imageN]`.
+- **Carousel** ASCII slide outline (`CarouselExtractor`): image slides as `![][imageN]`; teaser slides still walked.
+- `ExtractorSupport.richTextToMarkdown` for CF/Text paragraph-aware HTML → Markdown.
 
 ### Changed
 - Restructured `seo` / `geo` / `aeo` packages by feature (`robots`, `sitemap`, `markdown`, `llm`, `jsonld`) with `configs`, `services`/`impl`, `servlets`, etc.
 - **Breaking:** Page Markdown is opt-in per page (`discoverabilityMarkdownEnabled`). Site CA Markdown enablement alone no longer serves `{page}.md`.
 - Markdown servlet uses `Cache-Control: no-store` on author/non-prod so Preview reflects page-property changes; publish still uses CA cache max-age.
-- Teaser `fileReference` is emitted as an image reference (not a fallback link); `linkURL` remains the CTA link.
+- Teaser `fileReference` is emitted as an image reference (not a fallback link); `linkURL` remains the CTA link; reads `jcr:description` and page-linked titles.
+- Content Fragment extractor honors `elementNames` and adventure fields (`itinerary`, `gearList`, …).
+- Empty Title component falls back to the page title.
+- Tabs diagram owns panel content (page/XF walk does not re-extract tab children). Carousel-owned image slides are not re-emitted under the walk.
+
+### Fixed
+- Tabs ASCII box borders: title row width matched to content/bottom; equal-height columns so side borders run full height; diagram width capped so browser `pre-wrap` does not wrap lines.
 
 ## [0.11.0-phase10] - 2026-11-27
 
