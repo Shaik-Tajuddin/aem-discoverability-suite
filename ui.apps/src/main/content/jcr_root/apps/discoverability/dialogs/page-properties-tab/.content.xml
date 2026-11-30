@@ -75,7 +75,7 @@
                                     jcr:primaryType="nt:unstructured"
                                     sling:resourceType="granite/ui/components/coral/foundation/form/multifield"
                                     fieldLabel="Exclude Components"
-                                    fieldDescription="Pick a component on this page (node name and text shown), or type a node name or 'components/&lt;name&gt;'. A matching component is skipped, together with everything inside it.">
+                                    fieldDescription="Pick from the nested page tree (Content Tree style: Type: preview, e.g. Title: About Us). Value is the path under jcr:content; you can also type a node name or 'components/&lt;name&gt;'. Matching components and descendants are skipped.">
                                     <field
                                         jcr:primaryType="nt:unstructured"
                                         sling:resourceType="granite/ui/components/coral/foundation/form/select"

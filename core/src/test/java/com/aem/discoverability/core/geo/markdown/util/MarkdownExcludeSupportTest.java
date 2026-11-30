@@ -27,4 +27,12 @@ class MarkdownExcludeSupportTest {
         Assertions.assertFalse(MarkdownExcludeSupport.isExcluded(text, List.of("teaser")));
         Assertions.assertFalse(MarkdownExcludeSupport.isExcluded(text, Set.of()));
     }
+
+    @Test
+    void matchesRelativePathUnderContent() {
+        Resource teaser = context.create().resource("/content/site/jcr:content/root/container/teaser",
+                "sling:resourceType", "wknd/components/teaser");
+        Assertions.assertTrue(MarkdownExcludeSupport.isExcluded(teaser, List.of("root/container/teaser")));
+        Assertions.assertFalse(MarkdownExcludeSupport.isExcluded(teaser, List.of("root/other/teaser")));
+    }
 }

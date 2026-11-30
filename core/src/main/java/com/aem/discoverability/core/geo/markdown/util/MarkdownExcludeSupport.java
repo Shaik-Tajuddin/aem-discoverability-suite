@@ -43,11 +43,12 @@ public final class MarkdownExcludeSupport {
         }
         String name = resource.getName();
         String type = StringUtils.trimToEmpty(resource.getResourceType());
+        String relative = relativeUnderContent(resource);
         for (String entry : excludes) {
             if (StringUtils.isBlank(entry)) {
                 continue;
             }
-            if (entry.equals(name)) {
+            if (entry.equals(name) || entry.equals(relative)) {
                 return true;
             }
             String componentName = componentNameFromEntry(entry);
@@ -56,6 +57,16 @@ public final class MarkdownExcludeSupport {
             }
         }
         return false;
+    }
+
+    /** Path under {@code jcr:content}, or empty when not under content. */
+    static String relativeUnderContent(Resource resource) {
+        String path = resource.getPath();
+        int idx = path.indexOf("/jcr:content/");
+        if (idx < 0) {
+            return "";
+        }
+        return path.substring(idx + "/jcr:content/".length());
     }
 
     /** @return component name for {@code components/foo} entries; otherwise null */

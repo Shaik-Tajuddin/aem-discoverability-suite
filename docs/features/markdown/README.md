@@ -22,7 +22,7 @@ Pages are **opt-in**. Site Markdown alone is not enough.
 |---|---|---|
 | Markdown Export (Enabled/Disabled) | `discoverabilityMarkdownEnabled` | Required for Markdown output |
 | Markdown Override File | `discoverabilityMarkdownDamOverride` | Readable DAM file served **verbatim** instead of generated Markdown (invalid/missing path → 404). Skips YAML, ASCII metadata, and image rewriting |
-| Exclude Components | `discoverabilityMarkdownExcludeComponents` | Node name or `components/<name>`; matching component and descendants are skipped |
+| Exclude Components | `discoverabilityMarkdownExcludeComponents` | Content-tree style labels `Type: preview` (e.g. `Title: About Us`, preview ≤40 chars). Value is relative path under `jcr:content`; node name and `components/<name>` still match |
 | Enable Metadata in Markdown | `discoverabilityMarkdownIncludeMetadata` | On: ASCII Title/Description table after the default YAML front matter. Off: YAML front matter only |
 | Preview Markdown | (UI) | Opens `{page}.md` in a new tab — **save first** (shown when export is Enabled) |
 

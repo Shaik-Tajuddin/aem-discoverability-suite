@@ -2,34 +2,37 @@ package com.aem.discoverability.core.geo.markdown.servlets;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import javax.servlet.Servlet;
-import javax.servlet.ServletException;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.SlingHttpServletRequest;
 import org.apache.sling.api.SlingHttpServletResponse;
 import org.apache.sling.api.resource.Resource;
-import org.apache.sling.api.resource.ResourceMetadata;
 import org.apache.sling.api.resource.ResourceResolver;
-import org.apache.sling.api.resource.ValueMap;
+import org.apache.sling.api.resource.ResourceUtil;
 import org.apache.sling.api.servlets.SlingSafeMethodsServlet;
 import org.apache.sling.api.wrappers.ValueMapDecorator;
 import org.osgi.service.component.annotations.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.adobe.granite.ui.components.ds.DataSource;
 import com.adobe.granite.ui.components.ds.SimpleDataSource;
 import com.adobe.granite.ui.components.ds.ValueMapResource;
+import com.aem.discoverability.core.geo.markdown.util.ExcludableComponent;
+import com.aem.discoverability.core.geo.markdown.util.MarkdownExcludableComponentCollector;
 import com.day.cq.wcm.api.Page;
 import com.day.cq.wcm.api.PageManager;
 
 /**
- * Granite datasource listing components under the current page for Markdown exclude suggestions.
+ * Granite datasource listing page components as a nested tree for Markdown exclude suggestions.
  * <p>
- * Values are node names; text is {@code nodeName — label}.
+ * Content-tree style labels: {@code Type: preview} (preview ≤40 chars). Values are relative paths
+ * under {@code jcr:content}.
  */
 @Component(service = Servlet.class, property = {
         "sling.servlet.resourceTypes=discoverability/datasources/markdown-page-components",
@@ -38,83 +41,77 @@ import com.day.cq.wcm.api.PageManager;
 public class MarkdownPageComponentsDatasourceServlet extends SlingSafeMethodsServlet {
 
     private static final long serialVersionUID = 1L;
-    private static final int MAX_ITEMS = 200;
+    private static final Logger LOG = LoggerFactory.getLogger(MarkdownPageComponentsDatasourceServlet.class);
+    /** Four NBSPs — Coral select collapses normal spaces. */
+    private static final String INDENT = "\u00A0\u00A0\u00A0\u00A0";
+    private static final String BRANCH = "\u00A0\u00A0\u2514 ";
 
     @Override
-    protected void doGet(SlingHttpServletRequest request, SlingHttpServletResponse response)
-            throws ServletException, IOException {
-        List<Resource> items = new ArrayList<>();
-        ResourceResolver resolver = request.getResourceResolver();
-        Resource content = resolvePageContent(request, resolver);
-        if (content != null) {
-            collect(content, items, resolver, 0);
+    protected void doGet(SlingHttpServletRequest request, SlingHttpServletResponse response) throws IOException {
+        try {
+            String itemPath = request.getParameter("item");
+            if (StringUtils.isBlank(itemPath) && request.getRequestPathInfo() != null) {
+                itemPath = request.getRequestPathInfo().getSuffix();
+            }
+            request.setAttribute(DataSource.class.getName(), buildDataSource(itemPath, request));
+        } catch (Exception e) {
+            LOG.debug("Failed to build markdown exclude datasource: {}", e.getMessage());
+            List<Resource> empty = new ArrayList<>();
+            request.setAttribute(DataSource.class.getName(), new SimpleDataSource(empty.iterator()));
         }
-        request.setAttribute(DataSource.class.getName(), new SimpleDataSource(items.iterator()));
     }
 
-    private static Resource resolvePageContent(SlingHttpServletRequest request, ResourceResolver resolver) {
-        String path = StringUtils.firstNonBlank(
-                request.getParameter("item"),
-                request.getRequestPathInfo().getSuffix());
-        if (StringUtils.isBlank(path)) {
+    private SimpleDataSource buildDataSource(String itemPath, SlingHttpServletRequest request) {
+        List<Resource> empty = new ArrayList<>();
+        if (StringUtils.isBlank(itemPath)) {
+            return new SimpleDataSource(empty.iterator());
+        }
+
+        String normalizedPath = ResourceUtil.normalize(itemPath);
+        if (normalizedPath == null || !normalizedPath.startsWith("/content/")) {
+            LOG.debug("Invalid item path for datasource: {}", itemPath);
+            return new SimpleDataSource(empty.iterator());
+        }
+
+        ResourceResolver resolver = request.getResourceResolver();
+        Resource pageResource = resolvePageResource(resolver, normalizedPath);
+        if (pageResource == null) {
+            LOG.debug("Page resource not found: {}", normalizedPath);
+            return new SimpleDataSource(empty.iterator());
+        }
+
+        List<Resource> items = new ArrayList<>();
+        for (ExcludableComponent component : MarkdownExcludableComponentCollector.collect(pageResource)) {
+            Map<String, Object> props = new LinkedHashMap<>();
+            // Content tree style: "Title: About Us", "Text: Meet the outstanding…"
+            props.put("text", treePrefix(component.getLevel())
+                    + component.getTypeLabel()
+                    + ": "
+                    + component.getPreview());
+            props.put("value", component.getRelativePath());
+            items.add(new ValueMapResource(resolver, "", "nt:unstructured", new ValueMapDecorator(props)));
+        }
+        return new SimpleDataSource(items.iterator());
+    }
+
+    private static Resource resolvePageResource(ResourceResolver resolver, String normalizedPath) {
+        Resource resource = resolver.getResource(normalizedPath);
+        if (resource == null) {
             return null;
         }
         PageManager pageManager = resolver.adaptTo(PageManager.class);
         if (pageManager != null) {
-            Page page = pageManager.getContainingPage(path);
+            Page page = pageManager.getContainingPage(resource);
             if (page != null) {
-                return page.getContentResource();
+                Resource pageRes = resolver.getResource(page.getPath());
+                return pageRes != null ? pageRes : resource;
             }
         }
-        Resource resource = resolver.getResource(path);
-        if (resource == null) {
-            return null;
-        }
-        if ("jcr:content".equals(resource.getName())) {
-            return resource;
-        }
-        Resource content = resource.getChild("jcr:content");
-        return content != null ? content : resource;
+        return resource;
     }
 
-    private static void collect(Resource resource, List<Resource> items, ResourceResolver resolver, int depth) {
-        if (items.size() >= MAX_ITEMS || depth > 40) {
-            return;
-        }
-        for (Resource child : resource.getChildren()) {
-            if (items.size() >= MAX_ITEMS) {
-                return;
-            }
-            String type = StringUtils.trimToEmpty(child.getResourceType());
-            if (StringUtils.isNotBlank(type) && !"cq/Page".equals(type) && !type.startsWith("cq/Page/")) {
-                String label = displayLabel(child);
-                Map<String, Object> map = new HashMap<>();
-                map.put("value", child.getName());
-                map.put("text", child.getName() + " — " + label);
-                items.add(new ValueMapResource(resolver, new ResourceMetadata(), "nt:unstructured",
-                        new ValueMapDecorator(map)));
-            }
-            collect(child, items, resolver, depth + 1);
-        }
-    }
-
-    private static String displayLabel(Resource component) {
-        ValueMap vm = component.getValueMap();
-        String label = StringUtils.firstNonBlank(
-                vm.get("jcr:title", ""),
-                vm.get("cq:panelTitle", ""),
-                plainSnippet(vm.get("text", "")),
-                component.getName());
-        if (label.length() > 80) {
-            return label.substring(0, 77) + "...";
-        }
-        return label;
-    }
-
-    private static String plainSnippet(String htmlOrText) {
-        if (StringUtils.isBlank(htmlOrText)) {
-            return "";
-        }
-        return htmlOrText.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim();
+    /** Non-breaking spaces survive HTML whitespace collapsing, so nesting stays visible in the dropdown. */
+    static String treePrefix(int level) {
+        return level == 0 ? "" : INDENT.repeat(level - 1) + BRANCH;
     }
 }
