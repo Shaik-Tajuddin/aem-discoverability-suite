@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jcr:root xmlns:sling="http://sling.apache.org/jcr/sling/1.0" xmlns:granite="http://www.adobe.com/jcr/granite/1.0"
+    xmlns:cq="http://www.day.com/jcr/cq/1.0" xmlns:jcr="http://www.jcp.org/jcr/1.0" xmlns:nt="http://www.jcp.org/jcr/nt/1.0"
+    jcr:primaryType="nt:unstructured"
+    jcr:title="Markdown Export"
+    sling:resourceType="granite/ui/components/coral/foundation/container"
+    cq:showOnCreate="{Boolean}false"
+    margin="{Boolean}true">
+    <items jcr:primaryType="nt:unstructured">
+        <columns
+            jcr:primaryType="nt:unstructured"
+            sling:resourceType="granite/ui/components/coral/foundation/fixedcolumns"
+            margin="{Boolean}true">
+            <items jcr:primaryType="nt:unstructured">
+                <column
+                    jcr:primaryType="nt:unstructured"
+                    sling:resourceType="granite/ui/components/coral/foundation/container">
+                    <items jcr:primaryType="nt:unstructured">
+                        <markdownBanner
+                            jcr:primaryType="nt:unstructured"
+                            sling:resourceType="granite/ui/components/coral/foundation/alert"
+                            variant="info"
+                            title="Markdown export is off unless the site enables it"
+                            text="To serve markdown for this site, an administrator must enable Discoverability Markdown in the site's Context-Aware Configuration. Without it, the endpoint returns 404 for every page on the site, even when Markdown Export is Enabled here."/>
+                        <markdownEnabled
+                            jcr:primaryType="nt:unstructured"
+                            sling:resourceType="granite/ui/components/coral/foundation/form/select"
+                            fieldLabel="Markdown Export"
+                            fieldDescription="Enable the auto-generated markdown export endpoint for this page (served at &lt;page&gt;.md on publish). When disabled, the endpoint returns 404 for this page."
+                            name="./discoverabilityMarkdownEnabled"
+                            value="false"
+                            granite:class="cq-dialog-dropdown-showhide">
+                            <granite:data
+                                jcr:primaryType="nt:unstructured"
+                                cq-dialog-dropdown-showhide-target=".markdown-showhide"/>
+                            <items jcr:primaryType="nt:unstructured">
+                                <enabled
+                                    jcr:primaryType="nt:unstructured"
+                                    text="Enabled"
+                                    value="true"/>
+                                <disabled
+                                    jcr:primaryType="nt:unstructured"
+                                    text="Disabled"
+                                    value="false"/>
+                            </items>
+                        </markdownEnabled>
+                        <markdownOverrideGroup
+                            jcr:primaryType="nt:unstructured"
+                            sling:resourceType="granite/ui/components/coral/foundation/container"
+                            hidden="{Boolean}true"
+                            granite:class="hide markdown-showhide">
+                            <granite:data
+                                jcr:primaryType="nt:unstructured"
+                                showhidetargetvalue="true"/>
+                            <items jcr:primaryType="nt:unstructured">
+                                <markdownOverridePath
+                                    jcr:primaryType="nt:unstructured"
+                                    sling:resourceType="granite/ui/components/coral/foundation/form/pathfield"
+                                    fieldLabel="Markdown Override File"
+                                    fieldDescription="Optional. Path to a DAM Markdown asset under /content/dam to serve instead of auto-generating markdown from the page content. Leave blank to always auto-generate. If the path is invalid or missing, the endpoint returns 404 (fail closed)."
+                                    name="./discoverabilityMarkdownDamOverride"
+                                    rootPath="/content/dam"/>
+                            </items>
+                        </markdownOverrideGroup>
+                        <markdownExcludeGroup
+                            jcr:primaryType="nt:unstructured"
+                            sling:resourceType="granite/ui/components/coral/foundation/container"
+                            hidden="{Boolean}true"
+                            granite:class="hide markdown-showhide">
+                            <granite:data
+                                jcr:primaryType="nt:unstructured"
+                                showhidetargetvalue="true"/>
+                            <items jcr:primaryType="nt:unstructured">
+                                <markdownExcludeNames
+                                    jcr:primaryType="nt:unstructured"
+                                    sling:resourceType="granite/ui/components/coral/foundation/form/multifield"
+                                    fieldLabel="Exclude Components"
+                                    fieldDescription="Pick a component on this page (node name and text shown), or type a node name or 'components/&lt;name&gt;'. A matching component is skipped, together with everything inside it.">
+                                    <field
+                                        jcr:primaryType="nt:unstructured"
+                                        sling:resourceType="granite/ui/components/coral/foundation/form/select"
+                                        editable="{Boolean}true"
+                                        name="./discoverabilityMarkdownExcludeComponents">
+                                        <datasource
+                                            jcr:primaryType="nt:unstructured"
+                                            sling:resourceType="discoverability/datasources/markdown-page-components"/>
+                                    </field>
+                                </markdownExcludeNames>
+                            </items>
+                        </markdownExcludeGroup>
+                        <markdownHeadGroup
+                            jcr:primaryType="nt:unstructured"
+                            sling:resourceType="granite/ui/components/coral/foundation/container"
+                            hidden="{Boolean}true"
+                            granite:class="hide markdown-showhide">
+                            <granite:data
+                                jcr:primaryType="nt:unstructured"
+                                showhidetargetvalue="true"/>
+                            <items jcr:primaryType="nt:unstructured">
+                                <enableMarkdownMetadata
+                                    jcr:primaryType="nt:unstructured"
+                                    sling:resourceType="granite/ui/components/coral/foundation/form/checkbox"
+                                    fieldDescription="If selected, adds an ASCII Title/Description metadata table after the default YAML front matter (title, canonical_url, language, last_updated). Cleared = YAML front matter only. Ignored when a Markdown Override File is set."
+                                    name="./discoverabilityMarkdownIncludeMetadata"
+                                    text="Enable Metadata in Markdown"
+                                    checked="{Boolean}false"
+                                    uncheckedValue="{Boolean}false"
+                                    value="{Boolean}true"/>
+                            </items>
+                        </markdownHeadGroup>
+                        <markdownPreviewGroup
+                            jcr:primaryType="nt:unstructured"
+                            sling:resourceType="granite/ui/components/coral/foundation/container"
+                            hidden="{Boolean}true"
+                            granite:class="hide markdown-showhide">
+                            <granite:data
+                                jcr:primaryType="nt:unstructured"
+                                showhidetargetvalue="true"/>
+                            <items jcr:primaryType="nt:unstructured">
+                                <markdownPreview
+                                    jcr:primaryType="nt:unstructured"
+                                    sling:resourceType="granite/ui/components/coral/foundation/anchorbutton"
+                                    href="${param.item}.md"
+                                    target="_blank"
+                                    icon="linkOut"
+                                    text="Preview Markdown"
+                                    title="Opens the saved markdown export in a new tab. Save the page properties first to preview changes."/>
+                            </items>
+                        </markdownPreviewGroup>
+                    </items>
+                </column>
+            </items>
+        </columns>
+    </items>
+</jcr:root>

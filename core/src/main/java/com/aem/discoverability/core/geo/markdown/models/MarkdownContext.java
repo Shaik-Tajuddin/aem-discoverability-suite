@@ -1,22 +1,38 @@
 package com.aem.discoverability.core.geo.markdown.models;
 
-import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
+import java.util.Map;
 import java.util.Optional;
+
+import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 
+import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
+
 public interface MarkdownContext {
-    public ResolvedConfiguration getConfiguration();
+    ResolvedConfiguration getConfiguration();
 
-    public ResourceResolver getResourceResolver();
+    ResourceResolver getResourceResolver();
 
-    public boolean timeExceeded();
+    boolean timeExceeded();
 
-    public boolean acceptComponent(int var1);
+    boolean acceptComponent(int depth);
 
-    public boolean acceptReference();
+    boolean acceptReference();
 
-    public Optional<String> toPublicUrl(String var1);
+    Optional<String> toPublicUrl(String absolutePath);
 
-    public void skipped(String var1, String var2);
+    /**
+     * Registers a public image URL and returns its reference id ({@code image0}, {@code image1}, …).
+     * Same URL reuses the same id.
+     */
+    String imageRef(String publicUrl);
+
+    /** Ordered image reference definitions collected during generation (id → public URL). */
+    Map<String, String> imageDefinitions();
+
+    void skipped(String resourceType, String reason);
+
+    /** True when the resource matches the page exclude list (node name or {@code components/<name>}). */
+    boolean isExcluded(Resource resource);
 }
 

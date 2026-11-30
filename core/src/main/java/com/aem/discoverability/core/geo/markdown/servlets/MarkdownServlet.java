@@ -63,7 +63,12 @@ extends SlingSafeMethodsServlet {
         response.setStatus(200);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType("text/markdown");
-        response.setHeader("Cache-Control", "public, max-age=" + configuration.getMarkdownCacheMaxAgeSeconds());
+        // Author/non-prod: never cache so page-property toggles (e.g. metadata) show up on Preview.
+        if (configuration.isProductionEnvironment()) {
+            response.setHeader("Cache-Control", "public, max-age=" + configuration.getMarkdownCacheMaxAgeSeconds());
+        } else {
+            response.setHeader("Cache-Control", "no-store");
+        }
         response.getWriter().write(body.get());
     }
 

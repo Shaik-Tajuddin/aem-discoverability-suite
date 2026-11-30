@@ -7,8 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Page-level Markdown Export tab (`/apps/discoverability/dialogs/page-properties-tab`): Enabled/Disabled select, DAM override, exclude components, ASCII metadata toggle, Preview link.
+- Properties on `jcr:content`: `discoverabilityMarkdownEnabled`, `discoverabilityMarkdownDamOverride`, `discoverabilityMarkdownExcludeComponents`, `discoverabilityMarkdownIncludeMetadata`.
+- Granite datasource `discoverability/datasources/markdown-page-components` for exclude-component suggestions.
+- Default YAML front matter on auto-generated Markdown: `title`, `canonical_url`, `language`, `last_updated` (skipped for DAM override).
+- Optional ASCII Title/Description metadata table when `discoverabilityMarkdownIncludeMetadata` is true.
+- Reference-style images (`![][imageN]` + end-of-page `[imageN]: url`) for Image and Teaser assets, with a catch-all rewrite of inline `![](url)`.
+
 ### Changed
 - Restructured `seo` / `geo` / `aeo` packages by feature (`robots`, `sitemap`, `markdown`, `llm`, `jsonld`) with `configs`, `services`/`impl`, `servlets`, etc.
+- **Breaking:** Page Markdown is opt-in per page (`discoverabilityMarkdownEnabled`). Site CA Markdown enablement alone no longer serves `{page}.md`.
+- Markdown servlet uses `Cache-Control: no-store` on author/non-prod so Preview reflects page-property changes; publish still uses CA cache max-age.
+- Teaser `fileReference` is emitted as an image reference (not a fallback link); `linkURL` remains the CTA link.
 
 ## [0.11.0-phase10] - 2026-11-27
 

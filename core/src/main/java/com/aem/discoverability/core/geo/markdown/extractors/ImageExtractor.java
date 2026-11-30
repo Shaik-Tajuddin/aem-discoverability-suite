@@ -30,13 +30,14 @@ implements ComponentExtractor {
         }
         ValueMap props = component.getValueMap();
         String file = StringUtils.trimToEmpty((String)((String)props.get("fileReference", (Object)"")));
-        String alt = StringUtils.defaultString((String)((String)props.get("alt", (Object)((String)props.get("jcr:title", (Object)"")))));
         Optional<String> url = context.toPublicUrl(file);
         if (url.isEmpty()) {
             context.skipped(component.getResourceType(), "unsafe image path");
             return Optional.empty();
         }
-        return Optional.of("![" + ExtractorSupport.escapeMd(alt) + "](" + url.get() + ")\n\n");
+        String id = context.imageRef(url.get());
+        // Reference-style image; URL definitions are appended at end of page output.
+        return Optional.of("![][" + id + "]\n\n");
     }
 }
 

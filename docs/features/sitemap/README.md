@@ -46,6 +46,32 @@ Single partition (urlset):
 </urlset>
 ```
 
+With hreflang (when **Include hreflang** is on and `languageRoots` / `locales` are set). Each `<url>` repeats the full reciprocal alternate set, including self:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://www.example.com/us/en/about-us</loc>
+    <lastmod>2020-07-09T15:56:39.75Z</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.example.com/us/en/about-us"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.example.com/de/de/uber-uns"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://www.example.com/fr/fr/a-propos"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.example.com/us/en"/>
+  </url>
+  <url>
+    <loc>https://www.example.com/de/de/uber-uns</loc>
+    <lastmod>2020-07-09T15:56:39.75Z</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.example.com/us/en/about-us"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.example.com/de/de/uber-uns"/>
+    <xhtml:link rel="alternate" hreflang="fr-FR" href="https://www.example.com/fr/fr/a-propos"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.example.com/us/en"/>
+  </url>
+</urlset>
+```
+
+`x-default` appears only when **x-default path** is configured and that page is eligible.
+
 Multi-partition index:
 
 ```xml

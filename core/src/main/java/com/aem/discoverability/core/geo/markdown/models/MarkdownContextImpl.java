@@ -1,30 +1,49 @@
 package com.aem.discoverability.core.geo.markdown.models;
 
-import com.aem.discoverability.core.geo.markdown.models.MarkdownContext;
-import com.aem.discoverability.core.seo.robots.api.DomainPolicy;
-import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
-import com.aem.discoverability.core.seo.sitemap.services.impl.ProjectResolverImpl;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+
 import org.apache.commons.lang3.StringUtils;
+import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public final class MarkdownContextImpl
-implements MarkdownContext {
+import com.aem.discoverability.core.geo.markdown.util.MarkdownExcludeSupport;
+import com.aem.discoverability.core.seo.robots.api.DomainPolicy;
+import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
+import com.aem.discoverability.core.seo.sitemap.services.impl.ProjectResolverImpl;
+
+public final class MarkdownContextImpl implements MarkdownContext {
     private static final Logger LOG = LoggerFactory.getLogger(MarkdownContextImpl.class);
     private final ResolvedConfiguration configuration;
     private final ResourceResolver resourceResolver;
     private final DomainPolicy domainPolicy;
     private final long deadlineMs;
+    private final Set<String> excludes;
+    private final LinkedHashMap<String, String> imageDefinitions = new LinkedHashMap<>();
+    private final Map<String, String> imageUrlToId = new LinkedHashMap<>();
     private int components;
     private int references;
 
-    public MarkdownContextImpl(ResolvedConfiguration configuration, ResourceResolver resourceResolver, DomainPolicy domainPolicy, long deadlineMs) {
+    public MarkdownContextImpl(ResolvedConfiguration configuration, ResourceResolver resourceResolver,
+            DomainPolicy domainPolicy, long deadlineMs) {
+        this(configuration, resourceResolver, domainPolicy, deadlineMs, Collections.emptySet());
+    }
+
+    public MarkdownContextImpl(ResolvedConfiguration configuration, ResourceResolver resourceResolver,
+            DomainPolicy domainPolicy, long deadlineMs, Collection<String> excludes) {
         this.configuration = configuration;
         this.resourceResolver = resourceResolver;
         this.domainPolicy = domainPolicy;
         this.deadlineMs = deadlineMs;
+        this.excludes = excludes == null || excludes.isEmpty()
+                ? Collections.emptySet()
+                : Collections.unmodifiableSet(new java.util.LinkedHashSet<>(excludes));
     }
 
     @Override
@@ -83,8 +102,28 @@ implements MarkdownContext {
     }
 
     @Override
+    public String imageRef(String publicUrl) {
+        String url = StringUtils.trimToEmpty(publicUrl);
+        return imageUrlToId.computeIfAbsent(url, u -> {
+            String id = "image" + imageDefinitions.size();
+            imageDefinitions.put(id, u);
+            return id;
+        });
+    }
+
+    @Override
+    public Map<String, String> imageDefinitions() {
+        return Collections.unmodifiableMap(imageDefinitions);
+    }
+
+    @Override
     public void skipped(String resourceType, String reason) {
-        LOG.debug("Markdown skip type={} reason={}", (Object)resourceType, (Object)reason);
+        LOG.debug("Markdown skip type={} reason={}", resourceType, reason);
+    }
+
+    @Override
+    public boolean isExcluded(Resource resource) {
+        return MarkdownExcludeSupport.isExcluded(resource, excludes);
     }
 }
 

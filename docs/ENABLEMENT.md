@@ -16,8 +16,9 @@ Dispatcher ZIP (`dispatcher` module) is reference-only — merge snippets; see `
 1. Ensure the site root has `sling:configRef` / `cq:conf` (that path becomes the project root).
 2. Set environment policy OSGi (production vs non-prod) for crawl.
 3. Enable features in their own CA configs (`RobotsConfig` / `SitemapConfig` / `MarkdownConfig` / `LlmsConfig`) and set each feature’s `publicDomain` (and other fields) there. Authoring guides: [`docs/features/`](features/).
-4. Merge Dispatcher filters/rewrites/invalidate; prefer `/enableTTL`.
-5. Publish CA Config + sample pages; smoke public routes.
+4. For Markdown: set CA **Enabled** + **Public domain**, include `/apps/discoverability/dialogs/page-properties-tab` on the site page dialog, then set **Markdown Export = Enabled** on each page (see [`docs/features/markdown/README.md`](features/markdown/README.md)).
+5. Merge Dispatcher filters/rewrites/invalidate; prefer `/enableTTL`.
+6. Publish CA Config + sample pages; smoke public routes.
 
 ## Upgrade
 
@@ -42,8 +43,9 @@ Dispatcher ZIP (`dispatcher` module) is reference-only — merge snippets; see `
 
 | Condition | Behavior |
 |---|---|
-| Unknown project / feature off | 404 + `Cache-Control: no-store` |
+| Unknown project / feature off / page Markdown not enabled | 404 + `Cache-Control: no-store` |
 | Invalid / missing public domain | Fail closed (no resolve) |
 | Output over byte/time limit | Controlled error (empty → 404); **no truncated success body** |
 | Unsupported Markdown component | Skip + diagnostic |
 | Invalid JSON-LD node | Omit node; HTML still renders |
+| Markdown on author/non-prod | Success body uses `Cache-Control: no-store` (Preview stays fresh) |

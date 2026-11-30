@@ -60,6 +60,12 @@ Authoring guides and example outputs for each suite feature:
 
 Related docs: [docs/ENABLEMENT.md](docs/ENABLEMENT.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/plan/](docs/plan/) · [AGENTS.md](AGENTS.md)
 
+**CA Config Editor template path** (from embedded `io.wcm.caconfig.editor.package`):
+
+`/apps/wcm-io/caconfig/editor-package/templates/editor`
+
+Create a Configuration Editor page under the site context (with `sling:configRef` / `cq:conf`) using that template to edit Discoverability Robots / Sitemap / Markdown / llms CA configs.
+
 ## Testing
 
 There are three levels of testing contained in the project:

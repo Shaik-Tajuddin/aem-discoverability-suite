@@ -29,7 +29,14 @@ implements ComponentExtractor {
         String title = ExtractorSupport.firstNonBlank((String)props.get("jcr:title", (Object)""), (String)props.get("title", (Object)""));
         String pretitle = (String)props.get("pretitle", (Object)"");
         String description = (String)props.get("description", (Object)"");
-        String link = ExtractorSupport.firstNonBlank((String)props.get("linkURL", (Object)""), (String)props.get("fileReference", (Object)""));
+        String fileReference = StringUtils.trimToEmpty((String)props.get("fileReference", (Object)""));
+        String link = StringUtils.trimToEmpty((String)props.get("linkURL", (Object)""));
+        if (StringUtils.isNotBlank(fileReference) && context.acceptReference()) {
+            context.toPublicUrl(fileReference).ifPresent(url -> {
+                String id = context.imageRef(url);
+                md.append("![][").append(id).append("]\n\n");
+            });
+        }
         if (StringUtils.isNotBlank((CharSequence)pretitle)) {
             md.append(ExtractorSupport.plainText(pretitle)).append("\n\n");
         }

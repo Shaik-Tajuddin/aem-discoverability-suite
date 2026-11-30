@@ -160,7 +160,7 @@ flowchart LR
 |---|---|---|
 | Product defaults | Safe defaults for every field | Vendor |
 | Project CA config | Feature toggles; robots, sitemap, llms.txt, Markdown settings; JSON-LD defaults (organization, template-to-schema mapping); connection name | Authors via dashboard |
-| Page properties | JSON-LD switch, type, overrides; Markdown exclude, LLM description, section, selector override | Page authors |
+| Page properties | JSON-LD switch, type, overrides; Markdown Export enable / DAM override / excludes / metadata table | Page authors |
 | Connections (OSGi factory) | Provider, endpoints, zone/bucket, keys or instance identity | Admins / DevOps |
 | Bot rules file | Bot categories, user-agent patterns, verification sources | Vendor |
 
@@ -218,7 +218,7 @@ sequenceDiagram
 - URLs are externalized through the Externalizer and resource resolver mapping (`/etc/map`).
 - Sitemap `lastmod` = last replication date; split into a sitemap index at 50,000 URLs or 50 MB.
 
-**Markdown (v1 component set).** Title, Text, Image (alt text), List, Teaser, Container traversal. Proxy components resolve through the `sling:resourceSuperType` chain. Unsupported components are skipped and reported as per-page coverage. Each file starts with front matter (title, description, canonical URL, last modified). Customers add renderers through the `MarkdownComponentRenderer` SPI.
+**Markdown (v1 component set).** Title, Text, Image, List, Teaser, Container traversal. Proxy components resolve through the `sling:resourceSuperType` chain. Unsupported components are skipped and reported as per-page coverage. Auto-generated output starts with YAML front matter (`title`, `canonical_url`, `language`, `last_updated`); optional ASCII Title/Description table; images use reference-style `![][imageN]` with URLs at the end of the page. Pages are opt-in via the Markdown Export page-properties tab. Customers add extractors through the Component Extractor SPI.
 
 ---
 

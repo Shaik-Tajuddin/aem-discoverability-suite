@@ -51,6 +51,10 @@ implements ComponentExtractor {
         if (context.timeExceeded() || !context.acceptComponent(depth)) {
             return;
         }
+        if (context.isExcluded(resource)) {
+            context.skipped(resource.getResourceType(), "page exclude");
+            return;
+        }
         String type = resource.getResourceType();
         if (StringUtils.isNotBlank((CharSequence)type) && !"cq/Page".equals(type) && !type.startsWith("cq/Page/")) {
             this.registry.select(type).flatMap(ex -> ex.extract(resource, context)).ifPresent(md::append);

@@ -64,18 +64,19 @@ The exact AEM resource types and component property mappings must be confirmed a
 
 ## 3. Author guide: prepare a page for Markdown
 
-Authors do not manually maintain the generated `.md` output.
+Authors do not manually maintain the generated `.md` output. Site CA Markdown must be enabled with a public domain, and each page must set **Markdown Export = Enabled** (see [`docs/features/markdown/README.md`](../features/markdown/README.md)).
 
 1. Build the page using supported, semantic components.
 2. Use one clear main page title and meaningful subheadings.
 3. Use Text components for explanatory content rather than embedding important text in images.
 4. Use descriptive link text that makes sense outside its visual context.
-5. Add meaningful image alternative text; use empty alt text only for decorative images where appropriate.
+5. Add meaningful image alternative text where authors still maintain it in AEM (generated Markdown uses reference-style images without inline alt).
 6. Use List and Table components for genuinely structured information.
 7. Keep accordions and tabs understandable when read in a linear text format.
 8. Use Content Fragments/Experience Fragments only when the referenced content is public and intended for reuse.
 9. Review page language, canonical URL, and public status.
-10. Publish and validate the Markdown response.
+10. Optionally enable **Enable Metadata in Markdown** for the ASCII Title/Description table.
+11. Publish and validate the Markdown response.
 
 ### Authoring example
 
@@ -99,10 +100,10 @@ This is easier to represent than a page where critical information is embedded o
 | Component | Expected Markdown behavior |
 |---|---|
 | Title | Heading with appropriate level |
-| Text | Paragraphs and supported inline formatting |
-| Image | Image link/description and alt text where available |
+| Text | Plain text paragraphs |
+| Image | Reference-style `![][imageN]`; URL listed at end of page |
 | List | Ordered/unordered Markdown list |
-| Teaser | Heading, summary, and canonical destination link |
+| Teaser | Image from `fileReference` (same ref style), heading, summary, `linkURL` CTA |
 | Accordion | Heading and body content in readable sequence |
 | Table | Markdown table when structure is suitable |
 | Content Fragment | Explicitly approved fields only |
@@ -113,30 +114,25 @@ Unsupported components should be skipped with diagnostics. The system must never
 ## 5. Example output
 
 ```markdown
-# About Us
-
-We build products and services that help customers solve meaningful
-problems.
-
-![Our team working together](https://www.example.com/content/dam/site/team.jpg)
+---
+title: About Us
+canonical_url: "https://www.example.com/about-us"
+language: en
+last_updated: 2026-11-30
+---
 
 ## Our Mission
 
 Our mission is to make reliable information and services easier to use.
 
-## Our Principles
-
-- Put customers first.
-- Build accessible experiences.
-- Protect information.
-- Improve continuously.
-
-## Learn More
+![][image0]
 
 [Contact our team](https://www.example.com/contact)
+
+[image0]: https://www.example.com/content/dam/site/team.jpg
 ```
 
-Example only. Actual formatting, heading levels, image URL transformation, and endpoint suffix are implementation decisions.
+See [`docs/features/markdown/README.md`](../features/markdown/README.md) for YAML fields, optional ASCII metadata table, DAM override, and page opt-in.
 
 ## 6. Best practices
 
@@ -169,25 +165,26 @@ The actual values are to be benchmarked and configured. Broken or inaccessible r
 
 ### Configuration owner
 
-1. Enable Markdown for the project.
+1. Enable Markdown for the project and set **public domain**.
 2. Set traversal and output limits.
 3. Confirm the approved component extractor set.
-4. Confirm the public Markdown URL mapping.
-5. Publish configuration.
-6. Validate output on Publish through Dispatcher/CDN.
-7. Review generated output for representative templates before broad enablement.
+4. Include the Markdown Export page-properties tab on the site page dialog.
+5. Confirm the public Markdown URL mapping.
+6. Publish configuration.
+7. Validate output on Publish through Dispatcher/CDN.
+8. Review generated output for representative templates before broad enablement.
 
 ### Author
 
-Use supported components and follow the author checklist above. There is no separate per-page Markdown editor unless the project explicitly designs one.
+Use supported components and follow the author checklist above. Enable **Markdown Export** on each page; optionally enable the ASCII metadata table. DAM override replaces generated output with a DAM file.
 
 ## 9. Validation and troubleshooting
 
 - [ ] Response has a Markdown content type.
-- [ ] Output contains the expected title and body.
+- [ ] YAML front matter includes `title`, `canonical_url`, `language`, `last_updated`.
+- [ ] Images use `![][imageN]` with definitions at the end (not inline `![](url)`).
 - [ ] Unsupported components are skipped safely.
 - [ ] No raw JCR properties or internal paths are present.
-- [ ] Image alt text and public URLs are handled correctly.
 - [ ] References are public and within allowed boundaries.
 - [ ] Output is within limits.
 - [ ] Output matches the published page's visible meaning.
@@ -196,8 +193,9 @@ Use supported components and follow the author checklist above. There is no sepa
 |---|---|
 | Component missing | Extractor registered for the actual resource type? |
 | Duplicate content | Nested Experience Fragment traversal/duplicate policy |
-| Link points to AEM internal path | ReferenceResolver and CanonicalUrlService |
-| Markdown unexpectedly empty | Page eligibility, feature enabled, supported components |
+| Link points to AEM internal path | CanonicalUrlService / DomainPolicy |
+| Markdown 404 | CA enabled + publicDomain, page Markdown Export Enabled, eligibility |
+| Images still inline | Bundle with reference-style rewrite deployed? |
 | Generation too slow | Component count, references, recursion, output limits |
 
 ## 10. References

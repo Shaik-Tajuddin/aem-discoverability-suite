@@ -1,22 +1,24 @@
 package com.aem.discoverability.core.geo.markdown.services.impl;
 
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
+import org.apache.sling.api.resource.ModifiableValueMap;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import com.aem.discoverability.core.geo.markdown.extractors.ComponentExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.ComponentExtractorRegistry;
+import com.aem.discoverability.core.geo.markdown.extractors.ImageExtractor;
+import com.aem.discoverability.core.geo.markdown.extractors.TeaserExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TextExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TitleExtractor;
 import com.aem.discoverability.core.seo.robots.services.impl.DomainPolicyImpl;
-import com.aem.discoverability.core.seo.sitemap.api.LanguageRelationshipService;
+import com.aem.discoverability.core.seo.sitemap.api.DiscoverabilityPageProperties;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 import com.aem.discoverability.core.seo.sitemap.services.impl.CanonicalUrlServiceImpl;
-import com.aem.discoverability.core.seo.sitemap.services.impl.LanguageRelationshipServiceImpl;
 import com.aem.discoverability.core.seo.sitemap.services.impl.PageEligibilityServiceImpl;
 import com.aem.discoverability.core.testcontext.AppAemContext;
 import com.day.cq.wcm.api.Page;
@@ -38,23 +40,22 @@ class PageMarkdownGeneratorImplTest {
         set(canonicalUrlService, "domainPolicy", domainPolicy);
         PageEligibilityServiceImpl eligibility = new PageEligibilityServiceImpl();
         set(eligibility, "canonicalUrlService", canonicalUrlService);
-        LanguageRelationshipService language = new LanguageRelationshipServiceImpl();
-        set(language, "canonicalUrlService", canonicalUrlService);
-        set(language, "pageEligibilityService", eligibility);
         ComponentExtractorRegistry registry = new ComponentExtractorRegistry();
         registry.bindExtractor(new TitleExtractor());
         registry.bindExtractor(new TextExtractor());
+        registry.bindExtractor(new ImageExtractor());
+        registry.bindExtractor(new TeaserExtractor());
         generator = new PageMarkdownGeneratorImpl();
         set(generator, "pageEligibilityService", eligibility);
+        set(generator, "canonicalUrlService", canonicalUrlService);
         set(generator, "extractorRegistry", registry);
         set(generator, "domainPolicy", domainPolicy);
-        set(generator, "canonicalUrlService", canonicalUrlService);
-        set(generator, "languageRelationshipService", language);
         config = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
                 .publicDomain("https://www.example.com")
                 .enabled(true)
                 .markdownEnabled(true)
+                .markdownMaxReferences(25)
                 .languageRoots(new String[] { "/content/site" })
                 .locales(new String[] { "en" })
                 .build();
@@ -62,7 +63,7 @@ class PageMarkdownGeneratorImplTest {
 
     @Test
     void generatesMarkdownFromTitleAndText() {
-        Page page = context.create().page("/content/site/about", "about", "About Us");
+        Page page = enabledPage("/content/site/about", "About Us", "We help teams.");
         context.create().resource(page.getPath() + "/jcr:content/root/title",
                 "sling:resourceType", "discoverability/components/title",
                 "jcr:title", "Our Mission", "type", "h2");
@@ -71,18 +72,26 @@ class PageMarkdownGeneratorImplTest {
                 "text", "<p>We build useful products.</p>");
         Optional<String> md = generator.generate(page, config);
         Assertions.assertTrue(md.isPresent());
-        Assertions.assertTrue(md.get().startsWith("# About Us"));
-        Assertions.assertTrue(md.get().contains("Canonical: https://www.example.com/about"));
-        Assertions.assertTrue(md.get().contains("Path: /content/site/about"));
-        Assertions.assertTrue(md.get().contains("Locale: en"));
+        Assertions.assertTrue(md.get().startsWith("---\n"));
+        Assertions.assertTrue(md.get().contains("title: About Us"));
+        Assertions.assertTrue(md.get().contains("canonical_url: \"https://www.example.com/about\""));
+        Assertions.assertTrue(md.get().contains("language:"));
+        Assertions.assertTrue(md.get().contains("last_updated:"));
+        Assertions.assertFalse(md.get().contains("| Metadata"));
         Assertions.assertTrue(md.get().contains("## Our Mission"));
         Assertions.assertTrue(md.get().contains("We build useful products."));
         Assertions.assertFalse(md.get().contains("sling:resourceType"));
     }
 
     @Test
+    void pageDisabledReturnsEmpty() {
+        Page page = context.create().page("/content/site/off", "off", "Off");
+        Assertions.assertFalse(generator.generate(page, config).isPresent());
+    }
+
+    @Test
     void disabledReturnsEmpty() {
-        Page page = context.create().page("/content/site/x");
+        Page page = enabledPage("/content/site/x", "X", null);
         ResolvedConfiguration off = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
                 .publicDomain("https://www.example.com")
@@ -93,20 +102,151 @@ class PageMarkdownGeneratorImplTest {
     }
 
     @Test
+    void metadataOffKeepsFrontMatterWithoutAsciiTable() {
+        Page page = enabledPage("/content/site/nometa", "No Meta", "desc");
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_INCLUDE_METADATA, false);
+        context.create().resource(page.getPath() + "/jcr:content/root/text",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>Body only.</p>");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().startsWith("---\n"));
+        Assertions.assertTrue(md.get().contains("canonical_url:"));
+        Assertions.assertFalse(md.get().contains("| Metadata"));
+        Assertions.assertTrue(md.get().contains("Body only."));
+    }
+
+    @Test
+    void imagesUseReferenceStyleWithDefsAtEnd() {
+        Page page = enabledPage("/content/site/gallery", "Gallery", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/img1",
+                "sling:resourceType", "discoverability/components/image",
+                "fileReference", "/content/dam/site/a.jpg");
+        context.create().resource(page.getPath() + "/jcr:content/root/img2",
+                "sling:resourceType", "discoverability/components/image",
+                "fileReference", "/content/dam/site/b.jpg");
+        context.create().resource(page.getPath() + "/jcr:content/root/img1dup",
+                "sling:resourceType", "discoverability/components/image",
+                "fileReference", "/content/dam/site/a.jpg");
+        context.create().resource(page.getPath() + "/jcr:content/root/teaser",
+                "sling:resourceType", "discoverability/components/teaser",
+                "jcr:title", "Card",
+                "fileReference", "/content/dam/site/c.jpg",
+                "linkURL", "/content/site/about");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        String body = md.get();
+        Assertions.assertTrue(body.contains("![][image0]"));
+        Assertions.assertTrue(body.contains("![][image1]"));
+        Assertions.assertTrue(body.contains("![][image2]"));
+        Assertions.assertFalse(body.contains("![](https://"));
+        int defs = body.indexOf("[image0]: https://www.example.com/content/dam/site/a.jpg");
+        int inline = body.indexOf("![][image0]");
+        Assertions.assertTrue(defs > inline);
+        Assertions.assertTrue(body.contains("[image1]: https://www.example.com/content/dam/site/b.jpg"));
+        Assertions.assertTrue(body.contains("[image2]: https://www.example.com/content/dam/site/c.jpg"));
+        // duplicate URL reuses image0
+        Assertions.assertEquals(2, body.split("!\\[\\]\\[image0\\]", -1).length - 1);
+    }
+
+    @Test
+    void metadataOnAddsAsciiTitleDescriptionTable() {
+        Page page = enabledPage("/content/site/withmeta", "About", "We help teams scale.");
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_INCLUDE_METADATA, true);
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().startsWith("---\n"));
+        Assertions.assertTrue(md.get().contains("| Metadata"));
+        Assertions.assertTrue(md.get().contains("| Title"));
+        Assertions.assertTrue(md.get().contains("About"));
+        Assertions.assertTrue(md.get().contains("| Description"));
+        Assertions.assertTrue(md.get().contains("We help teams scale."));
+    }
+
+    @Test
+    void excludesComponentSubtreeByNodeName() {
+        Page page = enabledPage("/content/site/ex1", "Ex1", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/keep",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>Keep me</p>");
+        context.create().resource(page.getPath() + "/jcr:content/root/secret",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>Hide me</p>");
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_EXCLUDE_COMPONENTS, new String[] { "secret" });
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("Keep me"));
+        Assertions.assertFalse(md.get().contains("Hide me"));
+    }
+
+    @Test
+    void excludesComponentByResourceTypeAlias() {
+        Page page = enabledPage("/content/site/ex2", "Ex2", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/title",
+                "sling:resourceType", "discoverability/components/title",
+                "jcr:title", "Visible", "type", "h2");
+        context.create().resource(page.getPath() + "/jcr:content/root/promo",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>Promo</p>");
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_EXCLUDE_COMPONENTS,
+                new String[] { "components/text" });
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("## Visible"));
+        Assertions.assertFalse(md.get().contains("Promo"));
+    }
+
+    @Test
+    void damOverrideServesAsset() throws Exception {
+        Page page = enabledPage("/content/site/dam", "Dam", null);
+        byte[] bytes = "# From DAM\n\nOverride body.\n".getBytes(StandardCharsets.UTF_8);
+        context.create().resource("/content/dam/site/override.md/jcr:content",
+                "jcr:mimeType", "text/markdown",
+                "jcr:data", bytes);
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_DAM_OVERRIDE, "/content/dam/site/override.md");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("From DAM"));
+        Assertions.assertTrue(md.get().contains("Override body."));
+    }
+
+    @Test
+    void damOverrideMissingFailsClosed() {
+        Page page = enabledPage("/content/site/dam-missing", "Dam", null);
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_DAM_OVERRIDE, "/content/dam/site/missing.md");
+        Assertions.assertFalse(generator.generate(page, config).isPresent());
+    }
+
+    @Test
     void ambiguousExtractorsAreSkipped() throws Exception {
         ComponentExtractorRegistry registry = new ComponentExtractorRegistry();
         registry.bindExtractor(new TitleExtractor());
         registry.bindExtractor(new TitleExtractor());
         set(generator, "extractorRegistry", registry);
-        Page page = context.create().page("/content/site/amb", "amb", "Amb");
+        Page page = enabledPage("/content/site/amb", "Amb", null);
         context.create().resource(page.getPath() + "/jcr:content/root/title",
                 "sling:resourceType", "discoverability/components/title",
                 "jcr:title", "Should Skip");
         Optional<String> md = generator.generate(page, config);
         Assertions.assertTrue(md.isPresent());
         Assertions.assertFalse(md.get().contains("Should Skip"));
-        Assertions.assertTrue(md.get().contains("# Amb"));
-        Assertions.assertTrue(md.get().contains("Path: /content/site/amb"));
+        Assertions.assertTrue(md.get().contains("title: Amb"));
+    }
+
+    private Page enabledPage(String path, String title, String description) {
+        Page page = context.create().page(path, path.substring(path.lastIndexOf('/') + 1), title);
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_ENABLED, true);
+        if (description != null) {
+            props.put("jcr:description", description);
+        }
+        return page;
     }
 
     private static void set(Object target, String fieldName, Object value) throws Exception {
