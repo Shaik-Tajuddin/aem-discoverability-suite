@@ -11,7 +11,6 @@ import java.util.Objects;
 public final class ResolvedConfiguration {
 
     private final String projectRoot;
-    private final String publicDomain;
     private final boolean enabled;
     private final boolean robotsEnabled;
     private final boolean sitemapEnabled;
@@ -27,7 +26,6 @@ public final class ResolvedConfiguration {
     private final int maxDepth;
     private final long timeoutMs;
     private final long maxOutputBytes;
-    private final boolean productionEnvironment;
     private final List<String> robotsUserAgents;
     private final List<String> robotsAllowRules;
     private final List<String> robotsDisallowRules;
@@ -58,10 +56,11 @@ public final class ResolvedConfiguration {
     private final boolean jsonLdIncludeWebSite;
     private final boolean jsonLdAutoWebPage;
     private final boolean jsonLdAutoBreadcrumb;
+    private final int jsonLdMaxDepth;
+    private final int jsonLdMaxComponents;
 
     private ResolvedConfiguration(Builder builder) {
         this.projectRoot = builder.projectRoot;
-        this.publicDomain = builder.publicDomain;
         this.enabled = builder.enabled;
         this.robotsEnabled = builder.robotsEnabled;
         this.sitemapEnabled = builder.sitemapEnabled;
@@ -77,7 +76,6 @@ public final class ResolvedConfiguration {
         this.maxDepth = builder.maxDepth;
         this.timeoutMs = builder.timeoutMs;
         this.maxOutputBytes = builder.maxOutputBytes;
-        this.productionEnvironment = builder.productionEnvironment;
         this.robotsUserAgents = Collections.unmodifiableList(builder.robotsUserAgents);
         this.robotsAllowRules = Collections.unmodifiableList(builder.robotsAllowRules);
         this.robotsDisallowRules = Collections.unmodifiableList(builder.robotsDisallowRules);
@@ -108,14 +106,12 @@ public final class ResolvedConfiguration {
         this.jsonLdIncludeWebSite = builder.jsonLdIncludeWebSite;
         this.jsonLdAutoWebPage = builder.jsonLdAutoWebPage;
         this.jsonLdAutoBreadcrumb = builder.jsonLdAutoBreadcrumb;
+        this.jsonLdMaxDepth = builder.jsonLdMaxDepth;
+        this.jsonLdMaxComponents = builder.jsonLdMaxComponents;
     }
 
     public String getProjectRoot() {
         return projectRoot;
-    }
-
-    public String getPublicDomain() {
-        return publicDomain;
     }
 
     public boolean isEnabled() {
@@ -176,10 +172,6 @@ public final class ResolvedConfiguration {
 
     public long getMaxOutputBytes() {
         return maxOutputBytes;
-    }
-
-    public boolean isProductionEnvironment() {
-        return productionEnvironment;
     }
 
     public List<String> getRobotsUserAgents() {
@@ -302,13 +294,20 @@ public final class ResolvedConfiguration {
         return jsonLdAutoBreadcrumb;
     }
 
+    public int getJsonLdMaxDepth() {
+        return jsonLdMaxDepth;
+    }
+
+    public int getJsonLdMaxComponents() {
+        return jsonLdMaxComponents;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
 
     public static final class Builder {
         private String projectRoot = "";
-        private String publicDomain = "";
         private boolean enabled;
         private boolean robotsEnabled;
         private boolean sitemapEnabled;
@@ -324,7 +323,6 @@ public final class ResolvedConfiguration {
         private int maxDepth = 20;
         private long timeoutMs = 30_000L;
         private long maxOutputBytes = 5_000_000L;
-        private boolean productionEnvironment;
         private List<String> robotsUserAgents = Collections.singletonList("*");
         private List<String> robotsAllowRules = Collections.emptyList();
         private List<String> robotsDisallowRules = Collections.emptyList();
@@ -355,17 +353,14 @@ public final class ResolvedConfiguration {
         private boolean jsonLdIncludeWebSite = true;
         private boolean jsonLdAutoWebPage = true;
         private boolean jsonLdAutoBreadcrumb = true;
+        private int jsonLdMaxDepth = 20;
+        private int jsonLdMaxComponents = 200;
 
         private Builder() {
         }
 
         public Builder projectRoot(String projectRoot) {
             this.projectRoot = Objects.requireNonNull(projectRoot, "projectRoot");
-            return this;
-        }
-
-        public Builder publicDomain(String publicDomain) {
-            this.publicDomain = Objects.requireNonNull(publicDomain, "publicDomain");
             return this;
         }
 
@@ -447,11 +442,6 @@ public final class ResolvedConfiguration {
 
         public Builder maxOutputBytes(long maxOutputBytes) {
             this.maxOutputBytes = maxOutputBytes;
-            return this;
-        }
-
-        public Builder productionEnvironment(boolean productionEnvironment) {
-            this.productionEnvironment = productionEnvironment;
             return this;
         }
 
@@ -605,6 +595,16 @@ public final class ResolvedConfiguration {
 
         public Builder jsonLdAutoBreadcrumb(boolean jsonLdAutoBreadcrumb) {
             this.jsonLdAutoBreadcrumb = jsonLdAutoBreadcrumb;
+            return this;
+        }
+
+        public Builder jsonLdMaxDepth(int jsonLdMaxDepth) {
+            this.jsonLdMaxDepth = jsonLdMaxDepth > 0 ? jsonLdMaxDepth : 20;
+            return this;
+        }
+
+        public Builder jsonLdMaxComponents(int jsonLdMaxComponents) {
+            this.jsonLdMaxComponents = jsonLdMaxComponents > 0 ? jsonLdMaxComponents : 200;
             return this;
         }
 

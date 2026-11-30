@@ -6,7 +6,7 @@ Reference-only snippets. AMS ships immutable filter/cache/farm files; merge thes
 
 | Snippet | Purpose |
 |---|---|
-| `discoverability_filters.any` | Allow exact suite routes only |
+| `discoverability_filters.any` | Allow suite routes only (Markdown: depth templates `/content/*/*.md` … six segments; narrow per project or use regex) |
 | `discoverability_cache.any` | Optional explicit cache allows |
 | `discoverability_invalidate.any` | Invalidate discovery files on activation |
 | `../src/conf.d/rewrites/discoverability_rewrite.rules` | Public URL → `{projectRoot}.…` mappings |

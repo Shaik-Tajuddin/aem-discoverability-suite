@@ -5,36 +5,50 @@ import java.util.Locale;
 import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
+import org.osgi.service.component.annotations.ReferenceCardinality;
+import org.osgi.service.component.annotations.ReferencePolicyOption;
 
 import com.aem.discoverability.core.seo.robots.api.DomainPolicy;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
+import com.aem.discoverability.core.seo.sitemap.services.impl.ProjectResolverImpl;
+import com.day.cq.commons.Externalizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Public origin from trusted configuration only. Host header is never consulted.
+ * Public origin from the optional AEM Externalizer only. Host header is never consulted.
  */
 @Component(service = DomainPolicy.class)
 public class DomainPolicyImpl implements DomainPolicy {
     private static final Logger LOG = LoggerFactory.getLogger(DomainPolicyImpl.class);
 
+    @Reference(cardinality = ReferenceCardinality.OPTIONAL, policyOption = ReferencePolicyOption.GREEDY)
+    private volatile Externalizer externalizer;
+
     @Override
-    public Optional<String> publicOrigin(ResolvedConfiguration configuration) {
+    public Optional<String> publicOrigin(ResourceResolver resolver, ResolvedConfiguration configuration) {
         LOG.debug("DomainPolicyImpl enter");
-        if (configuration == null) {
+        Externalizer current = externalizer;
+        if (current == null || resolver == null || configuration == null) {
             return Optional.empty();
         }
-        return normalizeOrigin(configuration.getPublicDomain());
+        String root = ProjectResolverImpl.normalizeRoot(configuration.getProjectRoot());
+        if (StringUtils.isBlank(root)) {
+            return Optional.empty();
+        }
+        try {
+            return normalizeOrigin(current.publishLink(resolver, root));
+        } catch (RuntimeException ex) {
+            LOG.error("Externalizer publishLink failed for {}", root, ex);
+            return Optional.empty();
+        }
     }
 
-    @Override
-    public boolean isCrawlAllowed(ResolvedConfiguration configuration) {
-        return configuration != null;
-    }
-
-    static Optional<String> normalizeOrigin(String publicDomain) {
-        String raw = StringUtils.trimToEmpty(publicDomain);
+    static Optional<String> normalizeOrigin(String absoluteUrl) {
+        String raw = StringUtils.trimToEmpty(absoluteUrl);
         if (raw.isEmpty()) {
             return Optional.empty();
         }

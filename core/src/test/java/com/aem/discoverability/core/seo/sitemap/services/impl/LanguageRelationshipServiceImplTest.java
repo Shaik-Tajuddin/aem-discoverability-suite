@@ -1,7 +1,7 @@
 package com.aem.discoverability.core.seo.sitemap.services.impl;
 
 import com.aem.discoverability.core.seo.robots.services.impl.DomainPolicyImpl;
-import com.aem.discoverability.core.seo.robots.services.impl.EnvironmentPolicyImpl;
+import com.aem.discoverability.core.testcontext.TestDomainPolicy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,7 +31,7 @@ class LanguageRelationshipServiceImplTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        DomainPolicyImpl domainPolicy = new DomainPolicyImpl();
+        DomainPolicyImpl domainPolicy = TestDomainPolicy.create();
 
         CanonicalUrlServiceImpl canonicalUrlService = new CanonicalUrlServiceImpl();
         set(canonicalUrlService, "domainPolicy", domainPolicy);
@@ -50,7 +50,6 @@ class LanguageRelationshipServiceImplTest {
 
         config = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .enabled(true)
                 .languageRoots(new String[] { "/content/site/en", "/content/site/de" })
                 .locales(new String[] { "en", "de" })
@@ -107,7 +106,6 @@ class LanguageRelationshipServiceImplTest {
 
         ResolvedConfiguration mapped = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .enabled(true)
                 .languageRoots(new String[] { "/content/site/en", "/content/site/fr" })
                 .locales(new String[] { "en", "fr" })
@@ -128,7 +126,6 @@ class LanguageRelationshipServiceImplTest {
     void omitsInvalidXDefault() {
         ResolvedConfiguration badXDefault = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .enabled(true)
                 .languageRoots(new String[] { "/content/site/en", "/content/site/de" })
                 .locales(new String[] { "en", "de" })

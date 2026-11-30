@@ -17,6 +17,7 @@ import javax.jcr.RepositoryException;
 import javax.jcr.Session;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.Resource;
+import org.apache.sling.api.resource.ResourceUtil;
 import org.apache.sling.api.resource.ValueMap;
 import org.osgi.service.component.annotations.Component;
 import org.slf4j.Logger;
@@ -46,14 +47,21 @@ public class ContentFragmentExtractor implements ComponentExtractor {
 
     @Override
     public Optional<String> extract(Resource component, MarkdownContext context) {
+        ValueMap componentProps = component.getValueMap();
+        String fragmentPath = StringUtils.trimToEmpty(componentProps.get("fragmentPath", ""));
+        String normalizedFragment = ResourceUtil.normalize(fragmentPath);
+        if (StringUtils.isNotBlank(fragmentPath)
+                && (normalizedFragment == null || !normalizedFragment.startsWith("/content/dam/"))) {
+            LOG.warn("CF fragmentPath rejected (not under /content/dam): {}", fragmentPath);
+            context.skipped(component.getResourceType(), "unsafe fragment path");
+            return Optional.empty();
+        }
         if (!context.acceptReference()) {
             context.skipped(component.getResourceType(), "max references");
             return Optional.empty();
         }
-        ValueMap componentProps = component.getValueMap();
-        String fragmentPath = StringUtils.trimToEmpty(componentProps.get("fragmentPath", ""));
-        Resource fragment = StringUtils.isNotBlank(fragmentPath)
-                ? context.getResourceResolver().getResource(fragmentPath)
+        Resource fragment = StringUtils.isNotBlank(normalizedFragment)
+                ? context.getResourceResolver().getResource(normalizedFragment)
                 : null;
         Map<String, String> fields = loadFields(fragment, component);
         enrichTitleFromComponentText(fields, componentProps);
@@ -86,11 +94,11 @@ public class ContentFragmentExtractor implements ComponentExtractor {
                     image = (String) raw;
                 }
             }
-            if (StringUtils.isNotBlank(image) && context.acceptReference()) {
-                context.toPublicUrl(image).ifPresent(url -> {
-                    String id = context.imageRef(url);
-                    md.append("![][").append(id).append("]\n\n");
-                });
+            if (StringUtils.isNotBlank(image)) {
+                Optional<String> url = context.toPublicUrl(image);
+                if (url.isPresent() && context.acceptReference()) {
+                    md.append("![][").append(context.imageRef(url.get())).append("]\n\n");
+                }
             }
         }
         if (md.length() == 0) {

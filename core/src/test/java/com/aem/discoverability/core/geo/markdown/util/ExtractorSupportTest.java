@@ -19,7 +19,22 @@ class ExtractorSupportTest {
 
     @Test
     void stripsHtml() {
-        Assertions.assertEquals((Object)"Hello world", (Object)ExtractorSupport.plainText((String)"<p>Hello <b>world</b></p>"));
+        Assertions.assertEquals("Hello world", ExtractorSupport.plainText("<p>Hello <b>world</b></p>"));
+    }
+
+    @Test
+    void entityEncodedTagsAreStrippedNotReintroduced() {
+        Assertions.assertEquals("alert(1)",
+                ExtractorSupport.plainText("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        Assertions.assertFalse(ExtractorSupport.plainText("&lt;script&gt;x&lt;/script&gt;").contains("<script>"));
+    }
+
+    @Test
+    void richTextKeepsParagraphBreaks() {
+        String md = ExtractorSupport.richTextToMarkdown("<p>One</p><p>Two</p>");
+        Assertions.assertTrue(md.contains("One"));
+        Assertions.assertTrue(md.contains("Two"));
+        Assertions.assertTrue(md.contains("\n"));
     }
 }
 

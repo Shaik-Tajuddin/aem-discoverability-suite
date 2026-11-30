@@ -33,7 +33,6 @@ class PageDiscoveryServiceImplTest {
 
         ResolvedConfiguration config = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .batchSize(2)
                 .maxDepth(20)
                 .build();
@@ -60,7 +59,6 @@ class PageDiscoveryServiceImplTest {
 
         ResolvedConfiguration config = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .batchSize(50)
                 .maxDepth(1)
                 .build();
@@ -77,6 +75,52 @@ class PageDiscoveryServiceImplTest {
     }
 
     @Test
+    void stopsAtVisitCap() {
+        context.create().page("/content/site");
+        for (int i = 0; i < 6; i++) {
+            context.create().page("/content/site/p" + i);
+        }
+
+        ResolvedConfiguration config = ResolvedConfiguration.builder()
+                .projectRoot("/content/site")
+                .batchSize(10)
+                .maxDepth(20)
+                .build();
+
+        List<String> paths = new ArrayList<>();
+        new PageDiscoveryServiceImpl(3).discover(context.resourceResolver(), config, batch -> {
+            batch.forEach(page -> paths.add(page.getPath()));
+            return true;
+        });
+
+        assertEquals(3, paths.size());
+    }
+
+    @Test
+    void clampsMaxDepthToCeiling() {
+        StringBuilder path = new StringBuilder("/content/site");
+        context.create().page(path.toString());
+        for (int i = 0; i < PageDiscoveryServiceImpl.MAX_DEPTH_CEILING + 3; i++) {
+            path.append("/n").append(i);
+            context.create().page(path.toString());
+        }
+
+        ResolvedConfiguration config = ResolvedConfiguration.builder()
+                .projectRoot("/content/site")
+                .batchSize(1000)
+                .maxDepth(Integer.MAX_VALUE)
+                .build();
+
+        List<String> paths = new ArrayList<>();
+        discovery.discover(context.resourceResolver(), config, batch -> {
+            batch.forEach(page -> paths.add(page.getPath()));
+            return true;
+        });
+
+        assertEquals(PageDiscoveryServiceImpl.MAX_DEPTH_CEILING + 1, paths.size());
+    }
+
+    @Test
     void stopsWhenConsumerReturnsFalse() {
         context.create().page("/content/site");
         context.create().page("/content/site/a");
@@ -84,7 +128,6 @@ class PageDiscoveryServiceImplTest {
 
         ResolvedConfiguration config = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .batchSize(1)
                 .maxDepth(20)
                 .build();

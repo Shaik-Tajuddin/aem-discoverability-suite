@@ -1,6 +1,5 @@
 package com.aem.discoverability.core.geo.markdown.extractors;
 
-import com.aem.discoverability.core.geo.markdown.extractors.ComponentExtractor;
 import com.aem.discoverability.core.geo.markdown.models.MarkdownContext;
 import com.aem.discoverability.core.geo.markdown.util.ExtractorSupport;
 import java.util.Optional;
@@ -10,10 +9,14 @@ import org.osgi.service.component.annotations.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Component(service={ComponentExtractor.class})
-public class AccordionExtractor
-implements ComponentExtractor {
+/**
+ * Emits accordion panel titles only; panel bodies are owned by the normal tree walk
+ * (so nested components, rich text, and page excludes apply).
+ */
+@Component(service = { ComponentExtractor.class })
+public class AccordionExtractor implements ComponentExtractor {
     private static final Logger LOG = LoggerFactory.getLogger(AccordionExtractor.class);
+
     @Override
     public boolean supports(String resourceType) {
         return ExtractorSupport.matches(resourceType, "accordion");
@@ -29,15 +32,11 @@ implements ComponentExtractor {
         try {
             StringBuilder md = new StringBuilder();
             for (Resource panel : component.getChildren()) {
-                String title = ExtractorSupport.firstNonBlank((String)panel.getValueMap().get("cq:panelTitle", (Object)""), (String)panel.getValueMap().get("jcr:title", (Object)""));
-                if (StringUtils.isNotBlank((CharSequence)title)) {
+                String title = ExtractorSupport.firstNonBlank(
+                        panel.getValueMap().get("cq:panelTitle", ""),
+                        panel.getValueMap().get("jcr:title", ""));
+                if (StringUtils.isNotBlank(title)) {
                     md.append(ExtractorSupport.heading(3, title));
-                }
-                for (Resource child : panel.getChildren()) {
-                    String text = (String)child.getValueMap().get("text", (Object)"");
-                    String plain = ExtractorSupport.plainText(text);
-                    if (plain.isEmpty()) continue;
-                    md.append(plain).append("\n\n");
                 }
             }
             if (md.length() == 0) {
@@ -49,5 +48,5 @@ implements ComponentExtractor {
             LOG.error("AccordionExtractor extract failed path={}", component.getPath(), e);
             return Optional.empty();
         }
-}
+    }
 }

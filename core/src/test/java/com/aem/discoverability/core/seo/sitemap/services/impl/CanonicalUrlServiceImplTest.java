@@ -1,7 +1,7 @@
 package com.aem.discoverability.core.seo.sitemap.services.impl;
 
 import com.aem.discoverability.core.seo.robots.services.impl.DomainPolicyImpl;
-import com.aem.discoverability.core.seo.robots.services.impl.EnvironmentPolicyImpl;
+import com.aem.discoverability.core.testcontext.TestDomainPolicy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,16 +32,13 @@ class CanonicalUrlServiceImplTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        DomainPolicyImpl domainPolicy = new DomainPolicyImpl();
+        DomainPolicyImpl domainPolicy = TestDomainPolicy.create();
 
         service = new CanonicalUrlServiceImpl();
-        var domainField = CanonicalUrlServiceImpl.class.getDeclaredField("domainPolicy");
-        domainField.setAccessible(true);
-        domainField.set(service, domainPolicy);
+        set(service, "domainPolicy", domainPolicy);
 
         config = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .build();
     }
 
@@ -74,25 +71,26 @@ class CanonicalUrlServiceImplTest {
     }
 
     @Test
-    void failsClosedWithoutPublicDomain() {
+    void failsClosedWithoutExternalizer() throws Exception {
         Page page = context.create().page("/content/site/en/about");
-        ResolvedConfiguration noDomain = ResolvedConfiguration.builder()
-                .projectRoot("/content/site")
-                .publicDomain("")
-                .build();
-        assertTrue(service.resolve(page, noDomain).isEmpty());
+        set(service, "domainPolicy", TestDomainPolicy.create(null));
+        assertTrue(service.resolve(page, config).isEmpty());
     }
 
     @Test
-    void fallsBackWhenExternalizerHostDoesNotMatchPublicDomain() throws Exception {
+    void fallsBackWhenCanonicalExternalizerHostDoesNotMatchProjectOrigin() throws Exception {
         Page page = context.create().page("/content/site/en/about");
         Externalizer externalizer = mock(Externalizer.class);
         when(externalizer.publishLink(any(), anyString())).thenReturn("http://localhost:4503/content/site/en/about");
-        var field = CanonicalUrlServiceImpl.class.getDeclaredField("externalizer");
-        field.setAccessible(true);
-        field.set(service, externalizer);
+        set(service, "externalizer", externalizer);
 
         assertEquals("https://www.example.com/en/about",
                 service.resolve(page, config).orElse(null));
+    }
+
+    private static void set(Object target, String fieldName, Object value) throws Exception {
+        var field = target.getClass().getDeclaredField(fieldName);
+        field.setAccessible(true);
+        field.set(target, value);
     }
 }

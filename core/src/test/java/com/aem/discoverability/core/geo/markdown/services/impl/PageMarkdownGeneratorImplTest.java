@@ -10,15 +10,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import com.aem.discoverability.core.geo.markdown.extractors.AccordionExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.CarouselExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.ComponentExtractorRegistry;
 import com.aem.discoverability.core.geo.markdown.extractors.ContentFragmentExtractor;
+import com.aem.discoverability.core.geo.markdown.extractors.ExperienceFragmentExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.ImageExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TabsExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TeaserExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TextExtractor;
 import com.aem.discoverability.core.geo.markdown.extractors.TitleExtractor;
 import com.aem.discoverability.core.seo.robots.services.impl.DomainPolicyImpl;
+import com.aem.discoverability.core.testcontext.TestDomainPolicy;
 import com.aem.discoverability.core.seo.sitemap.api.DiscoverabilityPageProperties;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 import com.aem.discoverability.core.seo.sitemap.services.impl.CanonicalUrlServiceImpl;
@@ -38,7 +41,7 @@ class PageMarkdownGeneratorImplTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        DomainPolicyImpl domainPolicy = new DomainPolicyImpl();
+        DomainPolicyImpl domainPolicy = TestDomainPolicy.create();
         CanonicalUrlServiceImpl canonicalUrlService = new CanonicalUrlServiceImpl();
         set(canonicalUrlService, "domainPolicy", domainPolicy);
         PageEligibilityServiceImpl eligibility = new PageEligibilityServiceImpl();
@@ -51,6 +54,7 @@ class PageMarkdownGeneratorImplTest {
         registry.bindExtractor(new ContentFragmentExtractor());
         registry.bindExtractor(new TabsExtractor());
         registry.bindExtractor(new CarouselExtractor());
+        registry.bindExtractor(new AccordionExtractor());
         generator = new PageMarkdownGeneratorImpl();
         set(generator, "pageEligibilityService", eligibility);
         set(generator, "canonicalUrlService", canonicalUrlService);
@@ -58,7 +62,6 @@ class PageMarkdownGeneratorImplTest {
         set(generator, "domainPolicy", domainPolicy);
         config = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .enabled(true)
                 .markdownEnabled(true)
                 .markdownMaxReferences(25)
@@ -132,6 +135,7 @@ class PageMarkdownGeneratorImplTest {
                 "cq:panelTitle", "San Diego Surf Spots");
         context.create().resource(page.getPath() + "/jcr:content/root/carousel/slide3",
                 "sling:resourceType", "wknd/components/image",
+                "cq:panelTitle", "Hero slide",
                 "fileReference", "/content/dam/site/carousel-slide.jpg");
         context.create().resource(page.getPath() + "/jcr:content/root/tabs",
                 "sling:resourceType", "wknd/components/tabs");
@@ -157,6 +161,7 @@ class PageMarkdownGeneratorImplTest {
         Assertions.assertTrue(body.contains("Carousel"));
         Assertions.assertTrue(body.contains("| WKND Adventures"));
         Assertions.assertTrue(body.contains("| San Diego Surf Spots"));
+        Assertions.assertTrue(body.contains("Hero slide"), "titled carousel image keeps panel title");
         Assertions.assertTrue(body.contains("![][image"), "carousel image slide should use image ref");
         Assertions.assertTrue(body.contains("[image0]: https://www.example.com/content/dam/site/carousel-slide.jpg"));
         Assertions.assertEquals(1, body.split("!\\[\\]\\[image0\\]", -1).length - 1,
@@ -209,7 +214,6 @@ class PageMarkdownGeneratorImplTest {
         Page page = enabledPage("/content/site/x", "X", null);
         ResolvedConfiguration off = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .enabled(true)
                 .markdownEnabled(false)
                 .build();
@@ -336,6 +340,188 @@ class PageMarkdownGeneratorImplTest {
         ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
         props.put(DiscoverabilityPageProperties.MARKDOWN_DAM_OVERRIDE, "/content/dam/site/missing.md");
         Assertions.assertFalse(generator.generate(page, config).isPresent());
+    }
+
+    @Test
+    void damOverrideTraversalRejected() {
+        Page page = enabledPage("/content/site/dam-trav", "Dam", null);
+        context.create().resource("/content/site/secret.md/jcr:content",
+                "jcr:mimeType", "text/markdown",
+                "jcr:data", "# leaked\n".getBytes(StandardCharsets.UTF_8));
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_DAM_OVERRIDE, "/content/dam/../site/secret.md");
+        Assertions.assertFalse(generator.generate(page, config).isPresent());
+    }
+
+    @Test
+    void frontMatterEscapesNewlinesInTitle() {
+        Page page = enabledPage("/content/site/nl-title", "Line1\nLine2", null);
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("title: \"Line1\\nLine2\""));
+        Assertions.assertFalse(md.get().contains("title: \"Line1\nLine2\""));
+    }
+
+    @Test
+    void accordionPanelTextAppearsOnce() {
+        Page page = enabledPage("/content/site/faq", "FAQ", null);
+        String accordion = page.getPath() + "/jcr:content/root/accordion";
+        context.create().resource(accordion,
+                "sling:resourceType", "discoverability/components/accordion");
+        context.create().resource(accordion + "/item1",
+                "cq:panelTitle", "Q1");
+        context.create().resource(accordion + "/item1/text",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>Unique accordion answer</p>");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("### Q1"));
+        Assertions.assertEquals(1, md.get().split("Unique accordion answer", -1).length - 1);
+    }
+
+    @Test
+    void accordionNestedAndExcludeHonored() {
+        Page page = enabledPage("/content/site/faq-nested", "FAQ Nested", null);
+        String accordion = page.getPath() + "/jcr:content/root/accordion";
+        context.create().resource(accordion,
+                "sling:resourceType", "discoverability/components/accordion");
+        context.create().resource(accordion + "/item1", "cq:panelTitle", "Keep");
+        context.create().resource(accordion + "/item1/text",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>First para</p><p>Second para</p>");
+        context.create().resource(accordion + "/item1/teaser",
+                "sling:resourceType", "discoverability/components/teaser",
+                "jcr:title", "Nested teaser");
+        context.create().resource(accordion + "/item1/secret",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>Hidden under accordion</p>");
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_EXCLUDE_COMPONENTS, new String[] { "secret" });
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        String body = md.get();
+        Assertions.assertTrue(body.contains("### Keep"));
+        Assertions.assertTrue(body.contains("First para"));
+        Assertions.assertTrue(body.contains("Second para"));
+        Assertions.assertTrue(body.indexOf("First para") < body.indexOf("Second para"));
+        Assertions.assertTrue(body.contains("Nested teaser"));
+        Assertions.assertFalse(body.contains("Hidden under accordion"));
+    }
+
+    @Test
+    void excludesComponentInsideTabs() {
+        Page page = enabledPage("/content/site/tabs-ex", "Tabs Ex", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs",
+                "sling:resourceType", "wknd/components/tabs");
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs/overview",
+                "cq:panelTitle", "Overview");
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs/overview/keep",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>Visible in tab</p>");
+        context.create().resource(page.getPath() + "/jcr:content/root/tabs/overview/secret",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>Secret in tab</p>");
+        ModifiableValueMap props = page.getContentResource().adaptTo(ModifiableValueMap.class);
+        props.put(DiscoverabilityPageProperties.MARKDOWN_EXCLUDE_COMPONENTS, new String[] { "secret" });
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("Visible in tab"));
+        Assertions.assertFalse(md.get().contains("Secret in tab"));
+    }
+
+    @Test
+    void structureImagesHonorMaxReferences() {
+        ResolvedConfiguration tight = ResolvedConfiguration.builder()
+                .projectRoot("/content/site")
+                .enabled(true)
+                .markdownEnabled(true)
+                .markdownMaxReferences(1)
+                .languageRoots(new String[] { "/content/site" })
+                .locales(new String[] { "en" })
+                .build();
+        Page page = enabledPage("/content/site/refs", "Refs", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/carousel",
+                "sling:resourceType", "wknd/components/carousel");
+        context.create().resource(page.getPath() + "/jcr:content/root/carousel/slide1",
+                "sling:resourceType", "wknd/components/image",
+                "fileReference", "/content/dam/site/a.jpg");
+        context.create().resource(page.getPath() + "/jcr:content/root/carousel/slide2",
+                "sling:resourceType", "wknd/components/image",
+                "fileReference", "/content/dam/site/b.jpg");
+        Optional<String> md = generator.generate(page, tight);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("[image0]:"));
+        Assertions.assertFalse(md.get().contains("[image1]:"));
+    }
+
+    @Test
+    void contentFragmentUnsafePathRejected() {
+        Page page = enabledPage("/content/site/cf-bad", "CF", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/cf",
+                "sling:resourceType", "discoverability/components/contentfragment",
+                "fragmentPath", "/content/site/../etc/secret");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertFalse(md.get().toLowerCase().contains("secret"));
+    }
+
+    @Test
+    void experienceFragmentUnsafePathRejected() throws Exception {
+        ComponentExtractorRegistry registry = new ComponentExtractorRegistry();
+        registry.bindExtractor(new TextExtractor());
+        ExperienceFragmentExtractor xf = new ExperienceFragmentExtractor();
+        set(xf, "registry", registry);
+        registry.bindExtractor(xf);
+        set(generator, "extractorRegistry", registry);
+
+        context.create().resource("/etc/secret/jcr:content/root/text",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>leaked xf body</p>");
+        Page page = enabledPage("/content/site/xf-bad", "XF", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/xf",
+                "sling:resourceType", "discoverability/components/experiencefragment",
+                "fragmentVariationPath", "/content/site/../etc/secret");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertFalse(md.get().contains("leaked xf body"));
+    }
+
+    @Test
+    void unsafeImageDoesNotBurnReferenceBudget() {
+        ResolvedConfiguration tight = ResolvedConfiguration.builder()
+                .projectRoot("/content/site")
+                .enabled(true)
+                .markdownEnabled(true)
+                .markdownMaxReferences(1)
+                .languageRoots(new String[] { "/content/site" })
+                .locales(new String[] { "en" })
+                .build();
+        Page page = enabledPage("/content/site/img-budget", "Img", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/bad",
+                "sling:resourceType", "wknd/components/image",
+                "fileReference", "/etc/secret.jpg");
+        context.create().resource(page.getPath() + "/jcr:content/root/good",
+                "sling:resourceType", "wknd/components/image",
+                "fileReference", "/content/dam/site/ok.jpg");
+        Optional<String> md = generator.generate(page, tight);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("[image0]: https://www.example.com/content/dam/site/ok.jpg"));
+    }
+
+    @Test
+    void textExtractorKeepsParagraphBreaks() {
+        Page page = enabledPage("/content/site/paras", "Paras", null);
+        context.create().resource(page.getPath() + "/jcr:content/root/text",
+                "sling:resourceType", "discoverability/components/text",
+                "text", "<p>First para</p><p>Second para</p>");
+        Optional<String> md = generator.generate(page, config);
+        Assertions.assertTrue(md.isPresent());
+        Assertions.assertTrue(md.get().contains("First para"));
+        Assertions.assertTrue(md.get().contains("Second para"));
+        int first = md.get().indexOf("First para");
+        int second = md.get().indexOf("Second para");
+        Assertions.assertTrue(first < second);
+        Assertions.assertTrue(md.get().substring(first, second).contains("\n"));
     }
 
     @Test

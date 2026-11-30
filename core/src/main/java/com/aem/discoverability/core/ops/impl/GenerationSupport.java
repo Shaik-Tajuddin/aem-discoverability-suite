@@ -55,7 +55,6 @@ public final class GenerationSupport {
                 .correlationId(correlationId)
                 .project(projectLabel(configuration))
                 .output(output)
-                .productionEnvironment(configuration != null && configuration.isProductionEnvironment())
                 .durationMs(Math.max(0L, System.currentTimeMillis() - startedMs));
     }
 }

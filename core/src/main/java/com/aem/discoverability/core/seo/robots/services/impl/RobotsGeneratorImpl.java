@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.sling.api.resource.ResourceResolver;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -23,42 +24,74 @@ public class RobotsGeneratorImpl implements RobotsGenerator {
     private DomainPolicy domainPolicy;
 
     @Override
-    public String generate(ResolvedConfiguration configuration) {
+    public String generate(ResourceResolver resolver, ResolvedConfiguration configuration) {
         LOG.debug("RobotsGeneratorImpl enter");
         if (configuration == null || !configuration.isRobotsEnabled()) {
             return "";
-        }
-        if (!domainPolicy.isCrawlAllowed(configuration)) {
-            return disallowAll();
         }
         StringBuilder out = new StringBuilder();
         List<String> agents = configuration.getRobotsUserAgents();
         if (agents.isEmpty()) {
             agents = List.of("*");
         }
+        boolean emittedUa = false;
         for (String agent : agents) {
-            String ua = StringUtils.trimToEmpty(agent);
+            String ua = sanitizeUserAgent(agent);
             if (ua.isEmpty()) {
                 continue;
             }
+            emittedUa = true;
             out.append("User-agent: ").append(ua).append('\n');
             appendRules(out, "Allow", configuration.getRobotsAllowRules());
             appendRules(out, "Disallow", configuration.getRobotsDisallowRules());
             out.append('\n');
         }
-        appendSitemapLines(out, configuration);
+        // Fail closed: no User-agent groups ⇒ empty body (servlet 404), not allow-all 200.
+        if (!emittedUa) {
+            return "";
+        }
+        appendSitemapLines(out, resolver, configuration);
         return out.toString().trim() + "\n";
     }
 
-    private void appendSitemapLines(StringBuilder out, ResolvedConfiguration configuration) {
-        Optional<String> origin = domainPolicy.publicOrigin(configuration);
+    private void appendSitemapLines(StringBuilder out, ResourceResolver resolver, ResolvedConfiguration configuration) {
+        Optional<String> origin = domainPolicy.publicOrigin(resolver, configuration);
         if (origin.isEmpty()) {
             return;
         }
+        boolean emitted = false;
         for (String candidate : configuration.getRobotsManualSitemapUrls()) {
-            validateManualSitemapUrl(candidate, origin.get()).ifPresent(url ->
-                    out.append("Sitemap: ").append(url).append('\n'));
+            Optional<String> url = validateManualSitemapUrl(candidate, origin.get());
+            if (url.isPresent()) {
+                out.append("Sitemap: ").append(url.get()).append('\n');
+                emitted = true;
+            }
         }
+        if (!emitted && configuration.isSitemapEnabled()) {
+            out.append("Sitemap: ").append(origin.get()).append("/sitemap.xml\n");
+        }
+    }
+
+    /** Returns the trimmed user-agent token, or empty when blank or containing line breaks. */
+    static String sanitizeUserAgent(String value) {
+        String trimmed = StringUtils.trimToEmpty(value);
+        if (trimmed.isEmpty() || containsLineBreak(trimmed)) {
+            return "";
+        }
+        return trimmed;
+    }
+
+    /** Returns the trimmed path rule, or empty when blank, containing line breaks, or ':'. */
+    static String sanitizePath(String value) {
+        String trimmed = StringUtils.trimToEmpty(value);
+        if (trimmed.isEmpty() || containsLineBreak(trimmed) || trimmed.indexOf(':') >= 0) {
+            return "";
+        }
+        return trimmed;
+    }
+
+    private static boolean containsLineBreak(String value) {
+        return value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0;
     }
 
     static Optional<String> validateManualSitemapUrl(String candidate, String allowedOrigin) {
@@ -88,15 +121,11 @@ public class RobotsGeneratorImpl implements RobotsGenerator {
 
     private static void appendRules(StringBuilder out, String directive, List<String> rules) {
         for (String rule : rules) {
-            String path = StringUtils.trimToEmpty(rule);
+            String path = sanitizePath(rule);
             if (path.isEmpty()) {
                 continue;
             }
             out.append(directive).append(": ").append(path).append('\n');
         }
-    }
-
-    private static String disallowAll() {
-        return "User-agent: *\nDisallow: /\n";
     }
 }

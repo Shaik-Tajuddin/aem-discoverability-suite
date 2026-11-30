@@ -3,8 +3,6 @@ package com.aem.discoverability.core.seo.sitemap.services.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
@@ -13,14 +11,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import com.aem.discoverability.core.aeo.jsonld.configs.JsonLdConfig;
 import com.aem.discoverability.core.geo.llm.configs.LlmsConfig;
 import com.aem.discoverability.core.geo.markdown.configs.MarkdownConfig;
 import com.aem.discoverability.core.seo.robots.configs.RobotsConfig;
-import com.aem.discoverability.core.seo.robots.services.impl.DomainPolicyImpl;
-import com.aem.discoverability.core.seo.robots.services.impl.EnvironmentPolicyImpl;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 import com.aem.discoverability.core.seo.sitemap.configs.SitemapConfig;
 import com.aem.discoverability.core.testcontext.AppAemContext;
+import com.aem.discoverability.core.testcontext.TestDomainPolicy;
 
 import io.wcm.testing.mock.aem.junit5.AemContext;
 import io.wcm.testing.mock.aem.junit5.AemContextExtension;
@@ -34,19 +32,12 @@ class ResolvedConfigurationServiceImplTest {
     @BeforeEach
     void setUp() throws Exception {
         MockContextAwareConfig.registerAnnotationClasses(context,
-                RobotsConfig.class, SitemapConfig.class, MarkdownConfig.class, LlmsConfig.class);
-
-        EnvironmentPolicyImpl environmentPolicy = new EnvironmentPolicyImpl();
-        EnvironmentPolicyImpl.Config envConfig = mock(EnvironmentPolicyImpl.Config.class);
-        when(envConfig.production()).thenReturn(false);
-        var activate = EnvironmentPolicyImpl.class.getDeclaredMethod("activate", EnvironmentPolicyImpl.Config.class);
-        activate.setAccessible(true);
-        activate.invoke(environmentPolicy, envConfig);
+                RobotsConfig.class, SitemapConfig.class, MarkdownConfig.class, LlmsConfig.class,
+                JsonLdConfig.class);
 
         service = new ResolvedConfigurationServiceImpl();
         set(service, "projectResolver", new ProjectResolverImpl());
-        set(service, "environmentPolicy", environmentPolicy);
-        set(service, "domainPolicy", new DomainPolicyImpl());
+        set(service, "domainPolicy", TestDomainPolicy.create());
     }
 
     @Test
@@ -67,11 +58,11 @@ class ResolvedConfigurationServiceImplTest {
         assertFalse(snapshot.isMarkdownEnabled());
         assertFalse(snapshot.isLlmsEnabled());
         assertFalse(snapshot.isJsonLdEnabled());
-        assertFalse(snapshot.isProductionEnvironment());
     }
 
     @Test
-    void failsClosedWhenFeatureEnabledWithoutPublicDomain() {
+    void failsClosedWhenFeatureEnabledWithoutExternalizer() throws Exception {
+        set(service, "domainPolicy", TestDomainPolicy.create(null));
         context.create().resource("/conf/site");
         context.create().resource("/content/site", "sling:configRef", "/conf/site");
         context.create().resource("/content/site/page");
@@ -83,20 +74,65 @@ class ResolvedConfigurationServiceImplTest {
     }
 
     @Test
-    void resolvesWhenMarkdownEnabledWithPublicDomain() {
+    void resolvesWhenMarkdownEnabledWithExternalizer() {
         context.create().resource("/conf/site");
         context.create().resource("/content/site", "sling:configRef", "/conf/site");
         context.create().resource("/content/site/page");
         MockContextAwareConfig.writeConfiguration(context, "/content/site", MarkdownConfig.class,
-                "enabled", true,
-                "publicDomain", "https://www.example.com");
+                "enabled", true);
 
         Optional<ResolvedConfiguration> resolved =
                 service.resolve(context.resourceResolver().getResource("/content/site/page"));
 
         assertTrue(resolved.isPresent());
         assertTrue(resolved.get().isMarkdownEnabled());
-        assertEquals("https://www.example.com", resolved.get().getPublicDomain());
+    }
+
+    @Test
+    void jsonLdEnabledFromConfigAndCountsAsFeature() {
+        context.create().resource("/conf/site");
+        context.create().resource("/content/site", "sling:configRef", "/conf/site");
+        context.create().resource("/content/site/page");
+        MockContextAwareConfig.writeConfiguration(context, "/content/site", JsonLdConfig.class,
+                "enabled", true,
+                "organizationName", "Acme Org",
+                "organizationLogoUrl", "https://www.example.com/logo.png",
+                "websiteName", "Acme Site",
+                "includeOrganization", true,
+                "includeWebSite", false,
+                "autoWebPage", false,
+                "autoBreadcrumb", true,
+                "maxDepth", 7,
+                "maxComponents", 33);
+
+        ResolvedConfiguration snapshot =
+                service.resolve(context.resourceResolver().getResource("/content/site/page")).orElseThrow();
+
+        assertTrue(snapshot.isJsonLdEnabled());
+        assertTrue(snapshot.isEnabled());
+        assertEquals("Acme Org", snapshot.getJsonLdOrganizationName());
+        assertEquals("https://www.example.com/logo.png", snapshot.getJsonLdOrganizationLogoUrl());
+        assertEquals("Acme Site", snapshot.getJsonLdWebsiteName());
+        assertTrue(snapshot.isJsonLdIncludeOrganization());
+        assertFalse(snapshot.isJsonLdIncludeWebSite());
+        assertFalse(snapshot.isJsonLdAutoWebPage());
+        assertTrue(snapshot.isJsonLdAutoBreadcrumb());
+        assertEquals(7, snapshot.getJsonLdMaxDepth());
+        assertEquals(33, snapshot.getJsonLdMaxComponents());
+    }
+
+    @Test
+    void clampsMaxDepthToCeiling() {
+        context.create().resource("/conf/site");
+        context.create().resource("/content/site", "sling:configRef", "/conf/site");
+        context.create().resource("/content/site/page");
+        MockContextAwareConfig.writeConfiguration(context, "/content/site", SitemapConfig.class,
+                "enabled", true, "maxDepth", 5000);
+
+        ResolvedConfiguration snapshot =
+                service.resolve(context.resourceResolver().getResource("/content/site/page")).orElseThrow();
+
+        assertEquals(50, snapshot.getMaxDepth());
     }
 
     private static void set(Object target, String fieldName, Object value) throws Exception {

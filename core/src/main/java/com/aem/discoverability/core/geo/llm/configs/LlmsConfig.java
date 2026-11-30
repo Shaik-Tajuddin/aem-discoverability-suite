@@ -4,18 +4,14 @@ import org.apache.sling.caconfig.annotation.Configuration;
 import org.apache.sling.caconfig.annotation.Property;
 
 /**
- * llms.txt enablement, public origin, site context, discovery limits, and filters.
+ * llms.txt enablement, site context, discovery limits, and filters.
  */
 @Configuration(label = "Discoverability llms.txt",
-        description = "Enablement, public domain, site context, discovery limits, and path filters.")
+        description = "Enablement, site context, discovery limits, and path filters.")
 public @interface LlmsConfig {
 
     @Property(label = "Enabled")
     boolean enabled() default false;
-
-    @Property(label = "Public domain",
-            description = "Trusted public origin (https://example.com). Never taken from Host header.")
-    String publicDomain() default "";
 
     @Property(label = "Batch size")
     int batchSize() default 100;

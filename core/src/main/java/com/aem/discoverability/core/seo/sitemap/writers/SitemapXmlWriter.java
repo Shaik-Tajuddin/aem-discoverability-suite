@@ -62,12 +62,14 @@ public final class SitemapXmlWriter {
 
     static String escape(String value) {
         if (value == null || value.isEmpty()) {
-            LOG.error("Sitemap XML writer failure");
             return "";
         }
         StringBuilder out = new StringBuilder(value.length() + 16);
         block7: for (int i = 0; i < value.length(); ++i) {
             char c = value.charAt(i);
+            if (c < 0x20 && c != '\t' && c != '\n' && c != '\r') {
+                continue;
+            }
             switch (c) {
                 case '&': {
                     out.append("&amp;");

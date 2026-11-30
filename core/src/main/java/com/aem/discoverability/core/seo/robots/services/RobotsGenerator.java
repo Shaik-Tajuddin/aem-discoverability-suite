@@ -1,8 +1,10 @@
 package com.aem.discoverability.core.seo.robots.services;
 
+import org.apache.sling.api.resource.ResourceResolver;
+
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 
 public interface RobotsGenerator {
-    public String generate(ResolvedConfiguration var1);
+    public String generate(ResourceResolver resolver, ResolvedConfiguration configuration);
 }
 

@@ -41,7 +41,6 @@ public final class AsciiTabsDiagram {
         List<Resource> panels = panelsOf(tabs);
         if (panels.isEmpty()) {
             LOG.debug("Tabs diagram empty (no panels) path={}", tabs != null ? tabs.getPath() : null);
-            LOG.error("Tabs diagram empty path={}", tabs != null ? tabs.getPath() : null);
             return "";
         }
         int colInner = COL_INNER;
@@ -208,6 +207,9 @@ public final class AsciiTabsDiagram {
             if ("cq:responsive".equals(child.getName()) || "actions".equals(child.getName())) {
                 continue;
             }
+            if (context != null && context.isExcluded(child)) {
+                continue;
+            }
             String rt = child.getResourceType();
             if (ExtractorSupport.isLayoutContainer(rt) || !ExtractorSupport.isContentComponent(rt)) {
                 collectBlocks(child, depth, out, textWidth, context);
@@ -238,6 +240,9 @@ public final class AsciiTabsDiagram {
     }
 
     private static Optional<Block> blockFrom(Resource component, int textWidth, MarkdownContext context) {
+        if (context != null && context.isExcluded(component)) {
+            return Optional.empty();
+        }
         String rt = component.getResourceType();
         ValueMap vm = component.getValueMap();
         if (ExtractorSupport.matches(rt, "text")) {
@@ -313,8 +318,12 @@ public final class AsciiTabsDiagram {
         ValueMap vm = component.getValueMap();
         List<String> elements = elementNames(vm.get("elementNames"));
         String fragmentPath = StringUtils.trimToEmpty(vm.get("fragmentPath", ""));
-        if (context != null && StringUtils.isNotBlank(fragmentPath) && !elements.isEmpty()) {
-            Resource master = context.getResourceResolver().getResource(fragmentPath + "/jcr:content/data/master");
+        String normalizedFragment = org.apache.sling.api.resource.ResourceUtil.normalize(fragmentPath);
+        if (context != null && StringUtils.isNotBlank(fragmentPath)
+                && normalizedFragment != null && normalizedFragment.startsWith("/content/dam/")
+                && !elements.isEmpty()) {
+            Resource master = context.getResourceResolver()
+                    .getResource(normalizedFragment + "/jcr:content/data/master");
             if (master != null) {
                 ValueMap data = master.getValueMap();
                 StringBuilder sb = new StringBuilder();
@@ -357,23 +366,20 @@ public final class AsciiTabsDiagram {
     private static List<String> imageRefLines(ValueMap vm, int textWidth, MarkdownContext context) {
         List<String> lines = new ArrayList<>();
         String file = StringUtils.trimToEmpty(vm.get("fileReference", ""));
-        if (StringUtils.isBlank(file)) {
+        if (StringUtils.isBlank(file) || context == null) {
             return lines;
         }
-        if (context != null && context.acceptReference()) {
-            Optional<String> url = context.toPublicUrl(file);
-            if (url.isPresent()) {
-                String id = context.imageRef(url.get());
-                lines.add("![][" + id + "]");
-                String alt = ExtractorSupport.plainText(ExtractorSupport.firstNonBlank(
-                        vm.get("alt", ""), vm.get("jcr:title", "")));
-                if (StringUtils.isNotBlank(alt)) {
-                    lines.addAll(wrapLines("alt: \"" + alt + "\"", textWidth));
-                }
-                return lines;
-            }
+        Optional<String> url = context.toPublicUrl(file);
+        if (url.isEmpty() || !context.acceptReference()) {
+            return lines;
         }
-        lines.addAll(wrapLines("file: " + fileName(file), textWidth));
+        String id = context.imageRef(url.get());
+        lines.add("![][" + id + "]");
+        String alt = ExtractorSupport.plainText(ExtractorSupport.firstNonBlank(
+                vm.get("alt", ""), vm.get("jcr:title", "")));
+        if (StringUtils.isNotBlank(alt)) {
+            lines.addAll(wrapLines("alt: \"" + alt + "\"", textWidth));
+        }
         return lines;
     }
 

@@ -5,6 +5,7 @@ import com.aem.discoverability.core.geo.markdown.util.ExtractorSupport;
 import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.Resource;
+import org.apache.sling.api.resource.ResourceUtil;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
@@ -29,18 +30,23 @@ public class ExperienceFragmentExtractor implements ComponentExtractor {
     @Override
     public Optional<String> extract(Resource component, MarkdownContext context) {
         try {
+            String path = ExtractorSupport.firstNonBlank(
+                    component.getValueMap().get("fragmentVariationPath", ""),
+                    component.getValueMap().get("fragmentPath", ""));
+            String normalized = ResourceUtil.normalize(path);
+            if (StringUtils.isBlank(path) || normalized == null || !normalized.startsWith("/content/")) {
+                if (StringUtils.isNotBlank(path)) {
+                    context.skipped(component.getResourceType(), "unsafe xf path");
+                } else {
+                    LOG.debug("XF extract empty path={} reason=no fragment path", component.getPath());
+                }
+                return Optional.empty();
+            }
             if (!context.acceptReference()) {
                 context.skipped(component.getResourceType(), "max references");
                 return Optional.empty();
             }
-            String path = ExtractorSupport.firstNonBlank(
-                    component.getValueMap().get("fragmentVariationPath", ""),
-                    component.getValueMap().get("fragmentPath", ""));
-            if (StringUtils.isBlank(path)) {
-                LOG.debug("XF extract empty path={} reason=no fragment path", component.getPath());
-                return Optional.empty();
-            }
-            Resource variation = context.getResourceResolver().getResource(path);
+            Resource variation = context.getResourceResolver().getResource(normalized);
             if (variation == null) {
                 context.skipped(component.getResourceType(), "xf missing");
                 return Optional.empty();
@@ -77,7 +83,8 @@ public class ExperienceFragmentExtractor implements ComponentExtractor {
                 registry.select(type).flatMap(ex -> ex.extract(resource, context)).ifPresent(md::append);
             }
         }
-        // Tabs diagram owns panel content — do not re-walk children.
+        // Tabs own panel content in ASCII — do not re-walk children.
+        // Accordion emits titles only; walk children for nested/rich-text/excludes.
         if (isTabs && !(suppressStructure && structure)) {
             return;
         }

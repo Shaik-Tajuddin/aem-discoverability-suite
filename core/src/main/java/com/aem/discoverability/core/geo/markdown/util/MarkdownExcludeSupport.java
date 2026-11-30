@@ -53,7 +53,6 @@ public final class MarkdownExcludeSupport {
             }
             if (entry.equals(name) || entry.equals(relative)) {
                 LOG.debug("Markdown exclude match path={} entry={}", resource.getPath(), entry);
-                LOG.error("Markdown component excluded path={}", resource.getPath());
                 return true;
             }
             String componentName = componentNameFromEntry(entry);

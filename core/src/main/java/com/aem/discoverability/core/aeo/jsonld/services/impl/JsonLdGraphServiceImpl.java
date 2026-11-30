@@ -8,6 +8,7 @@ import com.aem.discoverability.core.seo.sitemap.api.CanonicalUrlService;
 import com.aem.discoverability.core.seo.robots.api.DomainPolicy;
 import com.aem.discoverability.core.seo.sitemap.api.PageEligibilityService;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
+import com.aem.discoverability.core.seo.sitemap.services.impl.CanonicalUrlServiceImpl;
 import com.aem.discoverability.core.seo.sitemap.services.impl.ProjectResolverImpl;
 import com.day.cq.wcm.api.Page;
 import java.util.ArrayList;
@@ -49,7 +50,8 @@ implements JsonLdGraphService {
         if (pageUrl.isEmpty()) {
             return Optional.empty();
         }
-        Optional origin = this.domainPolicy.publicOrigin(configuration);
+        Resource content = page.getContentResource();
+        Optional origin = this.domainPolicy.publicOrigin(content != null ? content.getResourceResolver() : null, configuration);
         if (origin.isEmpty()) {
             return Optional.empty();
         }
@@ -81,16 +83,39 @@ implements JsonLdGraphService {
         if (content == null) {
             return;
         }
-        this.walk(content, configuration, page, pageUrl, origin, registry);
+        int maxDepth = Math.max(1, configuration.getJsonLdMaxDepth());
+        int maxComponents = Math.max(1, configuration.getJsonLdMaxComponents());
+        this.walk(content, 0, new int[] {0}, maxDepth, maxComponents, configuration, page, pageUrl, origin, registry);
     }
 
-    private void walk(Resource resource, ResolvedConfiguration configuration, Page page, String pageUrl, String origin, JsonLdEntityRegistry registry) {
+    /**
+     * Depth-first walk bounded by depth and JSON-LD component count (not every resource).
+     *
+     * @param accepted single-element counter of accepted JSON-LD components
+     * @return {@code false} once the component cap is exceeded so callers stop iterating
+     */
+    private boolean walk(Resource resource, int depth, int[] accepted, int maxDepth, int maxComponents,
+            ResolvedConfiguration configuration, Page page, String pageUrl, String origin, JsonLdEntityRegistry registry) {
+        if (accepted[0] >= maxComponents) {
+            LOG.warn("JSON-LD walk component cap {} reached for {}", maxComponents, page.getPath());
+            return false;
+        }
         if (COMPONENT_RT.equals(resource.getResourceType())) {
+            accepted[0]++;
             JsonLdGraphServiceImpl.accept(registry, this.fromComponent(resource, page, pageUrl, origin));
+            if (accepted[0] >= maxComponents) {
+                return false;
+            }
+        }
+        if (depth >= maxDepth) {
+            return true;
         }
         for (Resource child : resource.getChildren()) {
-            this.walk(child, configuration, page, pageUrl, origin, registry);
+            if (!this.walk(child, depth + 1, accepted, maxDepth, maxComponents, configuration, page, pageUrl, origin, registry)) {
+                return false;
+            }
         }
+        return true;
     }
 
     private Map<String, Object> fromComponent(Resource resource, Page page, String pageUrl, String origin) {
@@ -192,7 +217,7 @@ implements JsonLdGraphService {
         node.put("@id", origin + "/#organization");
         node.put("name", name);
         JsonLdGraphServiceImpl.putIf(node, "url", origin);
-        JsonLdGraphServiceImpl.putIf(node, "logo", (String)props.get("image", (Object)""));
+        JsonLdGraphServiceImpl.putIf(node, "logo", JsonLdGraphServiceImpl.toAbsoluteUrl((String)props.get("image", (Object)""), origin));
     }
 
     private static void fillWebSiteOverride(Map<String, Object> node, ValueMap props, String origin) {
@@ -258,7 +283,7 @@ implements JsonLdGraphService {
         node.put("@id", origin + "/#organization");
         node.put("name", name);
         node.put("url", origin);
-        JsonLdGraphServiceImpl.putIf(node, "logo", configuration.getJsonLdOrganizationLogoUrl());
+        JsonLdGraphServiceImpl.putIf(node, "logo", JsonLdGraphServiceImpl.toAbsoluteUrl(configuration.getJsonLdOrganizationLogoUrl(), origin));
         return node;
     }
 
@@ -310,7 +335,10 @@ implements JsonLdGraphService {
             return "";
         }
         if (value.startsWith("https://") || value.startsWith("http://")) {
-            return value;
+            // Absolute URLs must share the public origin host; anything else is dropped.
+            return StringUtils.isBlank((CharSequence)origin)
+                    ? ""
+                    : CanonicalUrlServiceImpl.validateOverride(value, origin).orElse("");
         }
         if (value.startsWith("/") && StringUtils.isNotBlank((CharSequence)origin)) {
             return origin + value;

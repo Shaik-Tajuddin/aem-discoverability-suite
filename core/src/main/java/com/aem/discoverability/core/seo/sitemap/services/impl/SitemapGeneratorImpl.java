@@ -39,7 +39,7 @@ implements SitemapGenerator {
         if (plan.getPartitionCount() == 1) {
             return this.finalizeXml(SitemapXmlWriter.writeUrlset(plan.partition(0), configuration.isSitemapIncludeLastModified(), configuration.isSitemapIncludeHreflang()), configuration);
         }
-        Optional origin = this.domainPolicy.publicOrigin(configuration);
+        Optional origin = this.domainPolicy.publicOrigin(resolver, configuration);
         if (origin.isEmpty()) {
             return Optional.empty();
         }

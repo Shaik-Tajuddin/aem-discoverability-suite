@@ -34,5 +34,12 @@ class SitemapXmlWriterTest {
         Assertions.assertTrue((boolean)SitemapXmlWriter.escape((String)"a&b<c>\"d'").contains("&amp;"));
         Assertions.assertTrue((boolean)SitemapXmlWriter.escape((String)"a&b<c>\"d'").contains("&lt;"));
     }
+
+    @Test
+    void stripsIllegalControlCharacters() {
+        String escaped = SitemapXmlWriter.escape("ok\u0001bad\u0007end");
+        Assertions.assertEquals("okbadend", escaped);
+        Assertions.assertFalse(escaped.contains("\u0001"));
+    }
 }
 

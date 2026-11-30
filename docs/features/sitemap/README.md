@@ -8,7 +8,7 @@ On-demand XML sitemap index / urlsets from eligible pages under the CA context r
 2. Edit **Discoverability Sitemap**.
 3. Set:
    - **Enabled** = true
-   - **Public domain** = trusted origin (required when enabled)
+   - Externalizer publish domain must resolve (required when enabled)
    - Optional: batch size, max depth, URL/byte caps, lastmod, hreflang (`languageRoots` + `locales`), cache max-age
 4. Save and publish config.
 

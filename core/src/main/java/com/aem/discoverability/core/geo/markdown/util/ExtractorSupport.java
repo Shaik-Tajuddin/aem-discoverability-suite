@@ -49,10 +49,10 @@ public final class ExtractorSupport {
         if (StringUtils.isBlank((CharSequence) htmlOrText)) {
             return "";
         }
-        String noTags = TAGS.matcher(htmlOrText).replaceAll(" ");
-        return WHITESPACE.matcher(noTags).replaceAll(" ").trim()
-                .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
-                .replace("&gt;", ">").replace("&quot;", "\"");
+        // Decode entities before stripping tags so authored &lt;script&gt; cannot reappear as tags.
+        String decoded = decodeBasicEntities(htmlOrText);
+        String noTags = TAGS.matcher(decoded).replaceAll(" ");
+        return WHITESPACE.matcher(noTags).replaceAll(" ").trim();
     }
 
     /**
@@ -62,7 +62,7 @@ public final class ExtractorSupport {
         if (StringUtils.isBlank((CharSequence) htmlOrText)) {
             return "";
         }
-        String s = htmlOrText;
+        String s = decodeBasicEntities(htmlOrText);
         s = s.replaceAll("(?i)<br\\s*/?>", "\n");
         s = s.replaceAll("(?i)</p\\s*>", "\n\n");
         s = s.replaceAll("(?i)<p[^>]*>", "");
@@ -74,12 +74,18 @@ public final class ExtractorSupport {
         s = s.replaceAll("(?i)</?(strong|b)>", "**");
         s = s.replaceAll("(?i)</?(em|i)>", "*");
         s = TAGS.matcher(s).replaceAll("");
-        s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
-                .replace("&gt;", ">").replace("&quot;", "\"");
         s = s.replaceAll("[ \\t]+", " ");
         s = s.replaceAll(" *\n *", "\n");
         s = s.replaceAll("\n{3,}", "\n\n");
         return s.trim();
+    }
+
+    private static String decodeBasicEntities(String raw) {
+        return raw.replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"");
     }
 
     public static String escapeMd(String text) {
@@ -164,7 +170,6 @@ public final class ExtractorSupport {
         if (lines.isEmpty()) {
             LOG.debug("ASCII structure empty kind={} path={}", kind,
                     container != null ? container.getPath() : null);
-            LOG.error("ASCII structure empty kind={}", kind);
             return "";
         }
         // drop the root kind line's children-only: first lines are panel rows; kind is box title
@@ -188,6 +193,9 @@ public final class ExtractorSupport {
             if ("cq:responsive".equals(child.getName()) || "actions".equals(child.getName())) {
                 continue;
             }
+            if (context != null && context.isExcluded(child)) {
+                continue;
+            }
             String rt = child.getResourceType();
             if (!isContentComponent(rt) && !isLayoutContainer(rt)) {
                 collectStructureLines(child, kind, depth, lines, context);
@@ -207,6 +215,13 @@ public final class ExtractorSupport {
             String panel = panelLabel(child);
             if (StringUtils.isNotBlank(panel)) {
                 lines.add(indent(depth) + panel);
+                // Titled image slides still need the image ref (fileReference is on the panel).
+                if (matches(rt, "image")) {
+                    String ref = imageMarkdownRef(child, context);
+                    if (StringUtils.isNotBlank(ref)) {
+                        lines.add(indent(depth + 1) + ref);
+                    }
+                }
                 collectNestedContent(child, depth + 1, lines, context);
             } else if (isContentComponent(rt)) {
                 // Untitled slide/panel (common for image-only carousel items)
@@ -228,6 +243,9 @@ public final class ExtractorSupport {
         }
         for (Resource child : node.getChildren()) {
             if ("cq:responsive".equals(child.getName()) || "actions".equals(child.getName())) {
+                continue;
+            }
+            if (context != null && context.isExcluded(child)) {
                 continue;
             }
             String rt = child.getResourceType();
@@ -294,9 +312,9 @@ public final class ExtractorSupport {
         return typeName;
     }
 
-    /** {@code ![][imageN]} when a public URL can be resolved; otherwise empty. */
+    /** {@code ![][imageN]} when a public URL resolves and reference budget allows; otherwise empty. */
     public static String imageMarkdownRef(Resource component, MarkdownContext context) {
-        if (component == null || context == null || !context.acceptReference()) {
+        if (component == null || context == null) {
             return "";
         }
         String file = StringUtils.trimToEmpty(component.getValueMap().get("fileReference", ""));
@@ -304,7 +322,7 @@ public final class ExtractorSupport {
             return "";
         }
         Optional<String> url = context.toPublicUrl(file);
-        if (!url.isPresent()) {
+        if (!url.isPresent() || !context.acceptReference()) {
             return "";
         }
         return "![][" + context.imageRef(url.get()) + "]";

@@ -26,6 +26,21 @@ public class PageDiscoveryServiceImpl implements PageDiscoveryService {
 
     private static final Logger LOG = LoggerFactory.getLogger(PageDiscoveryServiceImpl.class);
 
+    /** Hard stop on nodes visited during a single discovery run. */
+    static final int MAX_VISITED_PAGES = 50_000;
+    /** Hard ceiling on traversal depth regardless of configuration. */
+    static final int MAX_DEPTH_CEILING = 50;
+
+    private final int maxVisited;
+
+    public PageDiscoveryServiceImpl() {
+        this(MAX_VISITED_PAGES);
+    }
+
+    PageDiscoveryServiceImpl(int maxVisited) {
+        this.maxVisited = Math.max(1, Math.min(MAX_VISITED_PAGES, maxVisited));
+    }
+
     @Override
     public void discover(ResourceResolver resolver, ResolvedConfiguration configuration,
             PageBatchConsumer consumer) {
@@ -61,7 +76,7 @@ public class PageDiscoveryServiceImpl implements PageDiscoveryService {
 
     private void walkFromPage(Page rootPage, PageManager pageManager, ResolvedConfiguration configuration,
             PageBatchConsumer consumer) {
-        int maxDepth = Math.max(0, configuration.getMaxDepth());
+        int maxDepth = Math.min(MAX_DEPTH_CEILING, Math.max(0, configuration.getMaxDepth()));
         int batchSize = Math.max(1, configuration.getBatchSize());
         String rootPath = ProjectResolverImpl.normalizeRoot(configuration.getProjectRoot());
 
@@ -69,13 +84,19 @@ public class PageDiscoveryServiceImpl implements PageDiscoveryService {
         queue.add(new Node(rootPage, 0));
         List<Page> batch = new ArrayList<>(batchSize);
 
+        int visited = 0;
         while (!queue.isEmpty()) {
+            if (visited >= maxVisited) {
+                LOG.warn("Discovery visit cap {} reached under {}; stopping", maxVisited, rootPath);
+                break;
+            }
             Node node = queue.removeFirst();
             Page page = node.page;
             if (!ProjectResolverImpl.isUnder(page.getPath(), rootPath)) {
                 continue;
             }
 
+            visited++;
             batch.add(page);
             if (batch.size() >= batchSize) {
                 if (!flush(batch, consumer)) {
@@ -86,8 +107,10 @@ public class PageDiscoveryServiceImpl implements PageDiscoveryService {
             if (node.depth >= maxDepth) {
                 continue;
             }
+            final int visitedSoFar = visited;
             page.listChildren(null, false).forEachRemaining(child -> {
-                if (ProjectResolverImpl.isUnder(child.getPath(), rootPath)) {
+                if (visitedSoFar + queue.size() < maxVisited
+                        && ProjectResolverImpl.isUnder(child.getPath(), rootPath)) {
                     queue.addLast(new Node(child, node.depth + 1));
                 }
             });
@@ -100,7 +123,7 @@ public class PageDiscoveryServiceImpl implements PageDiscoveryService {
 
     private void walkFromResource(Resource rootResource, PageManager pageManager,
             ResolvedConfiguration configuration, PageBatchConsumer consumer) {
-        int maxDepth = Math.max(0, configuration.getMaxDepth());
+        int maxDepth = Math.min(MAX_DEPTH_CEILING, Math.max(0, configuration.getMaxDepth()));
         int batchSize = Math.max(1, configuration.getBatchSize());
         String rootPath = ProjectResolverImpl.normalizeRoot(configuration.getProjectRoot());
 
@@ -108,12 +131,18 @@ public class PageDiscoveryServiceImpl implements PageDiscoveryService {
         queue.add(new ResourceNode(rootResource, 0));
         List<Page> batch = new ArrayList<>(batchSize);
 
+        int visited = 0;
         while (!queue.isEmpty()) {
+            if (visited >= maxVisited) {
+                LOG.warn("Discovery visit cap {} reached under {}; stopping", maxVisited, rootPath);
+                break;
+            }
             ResourceNode node = queue.removeFirst();
             Resource resource = node.resource;
             if (!ProjectResolverImpl.isUnder(resource.getPath(), rootPath)) {
                 continue;
             }
+            visited++;
 
             Page page = pageManager.getContainingPage(resource);
             if (page != null && page.getPath().equals(resource.getPath())) {
@@ -129,6 +158,9 @@ public class PageDiscoveryServiceImpl implements PageDiscoveryService {
                 continue;
             }
             for (Resource child : resource.getChildren()) {
+                if (visited + queue.size() >= maxVisited) {
+                    break;
+                }
                 if (ProjectResolverImpl.isUnder(child.getPath(), rootPath)) {
                     queue.addLast(new ResourceNode(child, node.depth + 1));
                 }

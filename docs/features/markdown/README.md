@@ -9,8 +9,7 @@ Renders an eligible page as Markdown via the `.md` extension. Off by default at 
 1. Open the CA Config Editor for the site context.
 2. Edit **Discoverability Markdown**.
 3. Set:
-   - **Enabled** = true
-   - **Public domain** = trusted origin (**required** when enabled — empty domain causes fail-closed 404 for every page)
+   - **Enabled** = true (requires working Externalizer publish domain — otherwise fail-closed 404)
    - Optional: timeout, max output bytes, component depth/count/references, cache max-age (publish/CDN)
 4. Save and publish config.
 
@@ -26,7 +25,7 @@ Pages are **opt-in**. Site Markdown alone is not enough.
 | Enable Metadata in Markdown | `discoverabilityMarkdownIncludeMetadata` | On: ASCII Title/Description table after the default YAML front matter. Off: YAML front matter only |
 | Preview Markdown | (UI) | Opens `{page}.md` in a new tab — **save first** (shown when export is Enabled) |
 
-Shared eligibility still applies (`discoverabilityExclude`, noindex, redirect, CUG, publish, canonical under public domain).
+Shared eligibility still applies (`discoverabilityExclude`, noindex, redirect, CUG, publish, canonical via Externalizer origin).
 
 #### Include the tab in the site page dialog
 
@@ -69,11 +68,12 @@ http://localhost:4502/content/<site>/.../<page>.md
 
 Example: `/content/wknd/us/en/about-us.md`.
 
-Author/non-prod responses use `Cache-Control: no-store` so Preview reflects saved page properties immediately. Publish uses CA `cacheMaxAgeSeconds`.
+Success responses use `Cache-Control: public, max-age=…` from CA `cacheMaxAgeSeconds` (author and publish). Errors / feature-off stay `no-store`.
 
 ### Public URL
 
-Dispatcher short-path rewrite: `/{relative}.md` → `/content/{project}/.../{relative}.md`.
+Dispatcher short-path rewrite: `/{relative}.md` → `/content/{project}/.../{relative}.md`.  
+Reference filters allow `/content/*/*.md` through six path segments; deeper trees (or `/content/<site>.md`) need a project-scoped regex.
 
 ## Generated output shape
 
@@ -180,6 +180,6 @@ DAM override pages return the asset bytes as-is (no YAML / ASCII table / image r
 - **Breaking:** pages that previously rendered with only site Markdown enabled must set **Markdown Export = Enabled**.
 - Unsupported components are skipped (not fatal).
 - Over size/time limit → **404** (no truncated body).
-- Feature off / page not opted in / ineligible / missing `publicDomain` / bad DAM override → **404** `no-store`.
+- Feature off / page not opted in / ineligible / missing Externalizer origin / bad DAM override → **404** `no-store`.
 - Code: `core/.../geo/markdown/` (`AsciiTabsDiagram`, `TabsExtractor`, `CarouselExtractor`, …).
 - WKND tree regression: [`wknd-us-en-regression.md`](wknd-us-en-regression.md).

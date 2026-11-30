@@ -1,7 +1,7 @@
 package com.aem.discoverability.core.seo.sitemap.services.impl;
 
 import com.aem.discoverability.core.seo.robots.services.impl.DomainPolicyImpl;
-import com.aem.discoverability.core.seo.robots.services.impl.EnvironmentPolicyImpl;
+import com.aem.discoverability.core.testcontext.TestDomainPolicy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,7 +29,7 @@ class PageEligibilityServiceImplTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        DomainPolicyImpl domainPolicy = new DomainPolicyImpl();
+        DomainPolicyImpl domainPolicy = TestDomainPolicy.create();
 
         CanonicalUrlServiceImpl canonicalUrlService = new CanonicalUrlServiceImpl();
         var domainField = CanonicalUrlServiceImpl.class.getDeclaredField("domainPolicy");
@@ -43,7 +43,6 @@ class PageEligibilityServiceImplTest {
 
         config = ResolvedConfiguration.builder()
                 .projectRoot("/content/site")
-                .publicDomain("https://www.example.com")
                 .enabled(true)
                 .build();
     }

@@ -4,18 +4,14 @@ import org.apache.sling.caconfig.annotation.Configuration;
 import org.apache.sling.caconfig.annotation.Property;
 
 /**
- * robots.txt enablement, public origin, and directives.
+ * robots.txt enablement and directives.
  */
 @Configuration(label = "Discoverability Robots",
-        description = "Enablement, public domain, user-agent rules, and optional sitemap URLs.")
+        description = "Enablement, user-agent rules, and optional sitemap URLs.")
 public @interface RobotsConfig {
 
     @Property(label = "Enabled")
     boolean enabled() default false;
-
-    @Property(label = "Public domain",
-            description = "Trusted public origin (https://example.com). Never taken from Host header.")
-    String publicDomain() default "";
 
     @Property(label = "User-agents", description = "One group per value; default is *.")
     String[] userAgents() default { "*" };
@@ -27,7 +23,7 @@ public @interface RobotsConfig {
     String[] disallowRules() default {};
 
     @Property(label = "Sitemap URLs",
-            description = "Optional absolute sitemap URLs (same host as public domain).")
+            description = "Optional absolute sitemap URLs (same host as the project public origin).")
     String[] manualSitemapUrls() default {};
 
     @Property(label = "Cache-Control max-age (seconds)")

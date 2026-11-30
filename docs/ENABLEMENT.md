@@ -14,10 +14,10 @@ Dispatcher ZIP (`dispatcher` module) is reference-only — merge snippets; see `
 ## Configure (before public traffic)
 
 1. Ensure the site root has `sling:configRef` / `cq:conf` (that path becomes the project root).
-2. Set environment policy OSGi (production vs non-prod) for crawl.
-3. Enable features in their own CA configs (`RobotsConfig` / `SitemapConfig` / `MarkdownConfig` / `LlmsConfig`) and set each feature’s `publicDomain` (and other fields) there. Authoring guides: [`docs/features/`](features/).
-4. For Markdown: set CA **Enabled** + **Public domain**, include `/apps/discoverability/dialogs/page-properties-tab` on the site page dialog, then set **Markdown Export = Enabled** on each page (see [`docs/features/markdown/README.md`](features/markdown/README.md)).
-5. Merge Dispatcher filters/rewrites/invalidate; prefer `/enableTTL`.
+2. Configure AEM **Externalizer** publish domains (absolute public URLs come from Externalizer only — never Host, no CA public-domain field).
+3. Enable features in their own CA configs (`RobotsConfig` / `SitemapConfig` / `MarkdownConfig` / `LlmsConfig` / optional `JsonLdConfig`). Authoring guides: [`docs/features/`](features/).
+4. For Markdown: set CA **Enabled**, include `/apps/discoverability/dialogs/page-properties-tab` on the site page dialog, then set **Markdown Export = Enabled** on each page (see [`docs/features/markdown/README.md`](features/markdown/README.md)).
+5. Merge Dispatcher filters/rewrites/invalidate; prefer `/enableTTL`. Scope `.md` allows to the project path.
 6. Publish CA Config + sample pages; smoke public routes.
 
 ## Upgrade
@@ -48,4 +48,8 @@ Dispatcher ZIP (`dispatcher` module) is reference-only — merge snippets; see `
 | Output over byte/time limit | Controlled error (empty → 404); **no truncated success body** |
 | Unsupported Markdown component | Skip + diagnostic |
 | Invalid JSON-LD node | Omit node; HTML still renders |
-| Markdown on author/non-prod | Success body uses `Cache-Control: no-store` (Preview stays fresh) |
+| Markdown success (any run mode) | `Cache-Control: public, max-age=` from CA `cacheMaxAgeSeconds` |
+| Missing Externalizer publish origin | All suite features fail closed (404) when any feature is on |
+| JSON-LD Organization logo / image hosts | Absolute URLs must match Externalizer origin host (CDN hosts need same-origin or future allowlist) |
+| Robots path rules containing `:` | Rejected by sanitize (use path-only Allow/Disallow) |
+| Discovery `walkFromResource` | Counts every resource toward the 50k visit cap — prefer `cq:Page` roots |

@@ -10,6 +10,7 @@ import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
+import org.apache.sling.api.resource.ResourceUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -87,18 +88,20 @@ public final class MarkdownContextImpl implements MarkdownContext {
 
     @Override
     public Optional<String> toPublicUrl(String absolutePath) {
-        String path = StringUtils.trimToEmpty((String)absolutePath);
-        if (!path.startsWith("/") || path.contains("://")) {
+        String path = ResourceUtil.normalize(StringUtils.trimToEmpty(absolutePath));
+        if (path == null || !path.startsWith("/") || path.contains("://")) {
             return Optional.empty();
         }
-        if (!path.startsWith("/content/") && !path.startsWith("/content/dam/")) {
+        boolean dam = path.startsWith("/content/dam/");
+        boolean content = path.startsWith("/content/");
+        if (!dam && !content) {
             return Optional.empty();
         }
-        String root = ProjectResolverImpl.normalizeRoot((String)this.configuration.getProjectRoot());
-        if (path.startsWith("/content/") && !path.startsWith("/content/dam/") && !ProjectResolverImpl.isUnder((String)path, (String)root)) {
+        String root = ProjectResolverImpl.normalizeRoot(this.configuration.getProjectRoot());
+        if (content && !dam && !ProjectResolverImpl.isUnder(path, root)) {
             return Optional.empty();
         }
-        return this.domainPolicy.publicOrigin(this.configuration).map(origin -> origin + path);
+        return this.domainPolicy.publicOrigin(this.resourceResolver, this.configuration).map(origin -> origin + path);
     }
 
     @Override

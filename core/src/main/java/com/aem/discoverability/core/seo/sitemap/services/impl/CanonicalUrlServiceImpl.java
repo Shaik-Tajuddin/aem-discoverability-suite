@@ -21,7 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Builds absolute public URLs from trusted project domain + path mapping.
+ * Builds absolute public URLs from the Externalizer-derived project origin + path mapping.
  * Host header is never used. Canonical overrides must match the allowlisted origin.
  */
 @Component(service = CanonicalUrlService.class)
@@ -41,7 +41,10 @@ public class CanonicalUrlServiceImpl implements CanonicalUrlService {
             return Optional.empty();
         }
 
-        Optional<String> origin = domainPolicy.publicOrigin(configuration);
+        ResourceResolver resolver = page.getContentResource() != null
+                ? page.getContentResource().getResourceResolver()
+                : null;
+        Optional<String> origin = domainPolicy.publicOrigin(resolver, configuration);
         if (origin.isEmpty()) {
             return Optional.empty();
         }
@@ -98,7 +101,7 @@ public class CanonicalUrlServiceImpl implements CanonicalUrlService {
         return Optional.of(origin + relative);
     }
 
-    static Optional<String> validateOverride(String candidate, String allowedOrigin) {
+    public static Optional<String> validateOverride(String candidate, String allowedOrigin) {
         try {
             URI uri = URI.create(candidate.trim());
             if (uri.getScheme() == null || uri.getHost() == null) {

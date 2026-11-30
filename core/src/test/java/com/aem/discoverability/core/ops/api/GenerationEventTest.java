@@ -13,7 +13,6 @@ class GenerationEventTest {
                 .correlationId("req-1")
                 .project("site")
                 .output("sitemap")
-                .productionEnvironment(true)
                 .durationMs(42)
                 .pagesVisited(10)
                 .pagesIncluded(8)

@@ -12,7 +12,6 @@ public final class GenerationEvent {
     private final String correlationId;
     private final String project;
     private final String output;
-    private final boolean productionEnvironment;
     private final long durationMs;
     private final int pagesVisited;
     private final int pagesIncluded;
@@ -26,7 +25,6 @@ public final class GenerationEvent {
         this.correlationId = builder.correlationId;
         this.project = builder.project;
         this.output = builder.output;
-        this.productionEnvironment = builder.productionEnvironment;
         this.durationMs = builder.durationMs;
         this.pagesVisited = builder.pagesVisited;
         this.pagesIncluded = builder.pagesIncluded;
@@ -47,10 +45,6 @@ public final class GenerationEvent {
 
     public String getOutput() {
         return output;
-    }
-
-    public boolean isProductionEnvironment() {
-        return productionEnvironment;
     }
 
     public long getDurationMs() {
@@ -93,7 +87,6 @@ public final class GenerationEvent {
         field(out, "correlationId", correlationId, false);
         field(out, "project", project, false);
         field(out, "output", output, false);
-        out.append(",\"productionEnvironment\":").append(productionEnvironment);
         out.append(",\"durationMs\":").append(durationMs);
         out.append(",\"pagesVisited\":").append(pagesVisited);
         out.append(",\"pagesIncluded\":").append(pagesIncluded);
@@ -138,7 +131,6 @@ public final class GenerationEvent {
         private String correlationId = "";
         private String project = "";
         private String output = "";
-        private boolean productionEnvironment;
         private long durationMs;
         private int pagesVisited;
         private int pagesIncluded;
@@ -163,11 +155,6 @@ public final class GenerationEvent {
 
         public Builder output(String output) {
             this.output = Objects.requireNonNull(output, "output");
-            return this;
-        }
-
-        public Builder productionEnvironment(boolean productionEnvironment) {
-            this.productionEnvironment = productionEnvironment;
             return this;
         }
 

@@ -4,7 +4,7 @@ import com.aem.discoverability.core.geo.llm.services.impl.LlmsTxtGeneratorImpl;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 import com.aem.discoverability.core.seo.sitemap.services.impl.CanonicalUrlServiceImpl;
 import com.aem.discoverability.core.seo.robots.services.impl.DomainPolicyImpl;
-import com.aem.discoverability.core.seo.robots.services.impl.EnvironmentPolicyImpl;
+import com.aem.discoverability.core.testcontext.TestDomainPolicy;
 import com.aem.discoverability.core.seo.sitemap.services.impl.PageDiscoveryServiceImpl;
 import com.aem.discoverability.core.seo.sitemap.services.impl.PageEligibilityServiceImpl;
 import com.aem.discoverability.core.testcontext.AppAemContext;
@@ -29,7 +29,7 @@ class LlmsTxtGeneratorImplTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        DomainPolicyImpl domainPolicy = new DomainPolicyImpl();
+        DomainPolicyImpl domainPolicy = TestDomainPolicy.create();
         CanonicalUrlServiceImpl canonicalUrlService = new CanonicalUrlServiceImpl();
         LlmsTxtGeneratorImplTest.set(canonicalUrlService, "domainPolicy", domainPolicy);
         PageEligibilityServiceImpl eligibility = new PageEligibilityServiceImpl();
@@ -80,7 +80,7 @@ class LlmsTxtGeneratorImplTest {
 
     @Test
     void disabledReturnsEmpty() {
-        ResolvedConfiguration off = ResolvedConfiguration.builder().projectRoot("/content/site").publicDomain("https://www.example.com").enabled(true).llmsEnabled(false).build();
+        ResolvedConfiguration off = ResolvedConfiguration.builder().projectRoot("/content/site").enabled(true).llmsEnabled(false).build();
         Assertions.assertFalse((boolean)this.generator.generate(this.context.resourceResolver(), off).isPresent());
     }
 
@@ -91,7 +91,7 @@ class LlmsTxtGeneratorImplTest {
     }
 
     private static ResolvedConfiguration.Builder baseConfig() {
-        return ResolvedConfiguration.builder().projectRoot("/content/site").publicDomain("https://www.example.com").enabled(true).llmsEnabled(true).llmsSiteName("Example Company").llmsSummary("Digital services for customers.").llmsMaxLinks(50).llmsMaxOutputBytes(100000);
+        return ResolvedConfiguration.builder().projectRoot("/content/site").enabled(true).llmsEnabled(true).llmsSiteName("Example Company").llmsSummary("Digital services for customers.").llmsMaxLinks(50).llmsMaxOutputBytes(100000);
     }
 
     private static void set(Object target, String fieldName, Object value) throws Exception {

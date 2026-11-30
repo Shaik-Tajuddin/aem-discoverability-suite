@@ -4,18 +4,14 @@ import org.apache.sling.caconfig.annotation.Configuration;
 import org.apache.sling.caconfig.annotation.Property;
 
 /**
- * Page Markdown enablement, public origin, traversal/output limits, and cache TTL.
+ * Page Markdown enablement, traversal/output limits, and cache TTL.
  */
 @Configuration(label = "Discoverability Markdown",
-        description = "Enablement, public domain, component/output limits, and cache TTL.")
+        description = "Enablement, component/output limits, and cache TTL.")
 public @interface MarkdownConfig {
 
     @Property(label = "Enabled")
     boolean enabled() default false;
-
-    @Property(label = "Public domain",
-            description = "Trusted public origin (https://example.com). Never taken from Host header.")
-    String publicDomain() default "";
 
     @Property(label = "Timeout (ms)")
     long timeoutMs() default 30_000L;

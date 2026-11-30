@@ -21,7 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Restructured `seo` / `geo` / `aeo` packages by feature (`robots`, `sitemap`, `markdown`, `llm`, `jsonld`) with `configs`, `services`/`impl`, `servlets`, etc.
 - **Breaking:** Page Markdown is opt-in per page (`discoverabilityMarkdownEnabled`). Site CA Markdown enablement alone no longer serves `{page}.md`.
-- Markdown servlet uses `Cache-Control: no-store` on author/non-prod so Preview reflects page-property changes; publish still uses CA cache max-age.
+- Markdown servlet success responses always use CA `cacheMaxAgeSeconds` (`public, max-age=…`); errors stay `no-store`.
+- Absolute public origin comes from AEM Externalizer only (CA `publicDomain` / `EnvironmentPolicy` removed).
+- Accordion emits panel titles; panel bodies come from the normal tree walk (nested components, rich text, excludes).
+- `JsonLdConfig` exposes Organization/WebSite name/logo and include/auto flags (wired into `ResolvedConfiguration`).
+- Dispatcher Markdown allows cover common language-tree depths (`/content/*/*.md` … six segments).
 - Teaser `fileReference` is emitted as an image reference (not a fallback link); `linkURL` remains the CTA link; reads `jcr:description` and page-linked titles.
 - Content Fragment extractor honors `elementNames` and adventure fields (`itinerary`, `gearList`, …).
 - Empty Title component falls back to the page title.
@@ -148,7 +152,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - CA Config groups: `PlatformConfig`, `SeoConfig`, `GeoConfig`, `AeoConfig`, `LanguageConfig`, `GenerationConfig` (feature flags default off).
 - `ProjectResolver` with fail-closed one/none/ambiguous/invalid resolution.
-- `EnvironmentPolicy` (OSGi; `config.prod` sets production=true) and `DomainPolicy` (trusted public domain only; never Host).
+- `DomainPolicy` (public origin from AEM Externalizer only; never Host). EnvironmentPolicy and CA `publicDomain` removed.
 - Immutable `ResolvedConfiguration` snapshot via `ResolvedConfigurationService`.
 - Repoinit service user `discoverability-service` with read on `/content` and `/conf`, plus service user mapping.
 

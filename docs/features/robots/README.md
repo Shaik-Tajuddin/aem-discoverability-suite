@@ -8,11 +8,10 @@ Generates a project-scoped `robots.txt` from CA Config. Off by default.
 2. Edit **Discoverability Robots**.
 3. Set:
    - **Enabled** = true
-   - **Public domain** = trusted origin (e.g. `https://www.example.com`) — required when the feature is on
-   - Optional: user-agents, allow/disallow rules, sitemap URLs, cache max-age
+   - Optional: user-agents, allow/disallow rules, manual sitemap URLs, cache max-age
 4. Save. Publish the `/conf/...` config for Publish.
 
-OSGi **Discoverability Environment Policy** (`production=true` only on prod) drives crawl allow/deny with site crawl flags if you use them elsewhere; robots content itself comes from this config’s rules.
+Public origin for `Sitemap:` lines comes from AEM **Externalizer** (publish link for the project root). When sitemap is also enabled and no manual sitemap URLs validate, AUTO emits `{origin}/sitemap.xml`. Non-prod crawl policy is operator-owned via Disallow rules (no EnvironmentPolicy).
 
 ### Preview on Author
 
@@ -44,6 +43,6 @@ User-agent: *
 
 ## Notes
 
-- Feature off or missing/invalid `publicDomain` (when any feature is on) → **404** + `Cache-Control: no-store`.
+- Feature off or missing/invalid Externalizer origin (when any feature is on) → **404** + `Cache-Control: no-store`.
 - Success: `text/plain`, configurable `Cache-Control` (default max-age 1200).
 - Code: `core/.../seo/robots/`.

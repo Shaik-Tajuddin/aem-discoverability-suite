@@ -1,6 +1,6 @@
 # Features
 
-Authoring and output guides for each Discoverability Suite feature. Every feature is **off by default** and has its own CA Config (including `publicDomain`).
+Authoring and output guides for each Discoverability Suite feature. Every feature is **off by default** and has its own CA Config. Absolute public URLs come from AEM Externalizer (no CA `publicDomain` field).
 
 | Feature | Package | Author guide | Author URL pattern | Public route (Dispatcher) |
 |---|---|---|---|---|

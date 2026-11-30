@@ -20,6 +20,7 @@ import javax.jcr.Binary;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.Resource;
+import org.apache.sling.api.resource.ResourceUtil;
 import org.apache.sling.api.resource.ValueMap;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -141,22 +142,23 @@ public class PageMarkdownGeneratorImpl implements PageMarkdownGenerator {
     }
 
     private Optional<String> readDamOverride(Resource pageContent, String damPath, long maxBytes) {
-        if (!damPath.startsWith("/content/dam/")) {
+        String normalized = ResourceUtil.normalize(StringUtils.trimToEmpty(damPath));
+        if (normalized == null || !normalized.startsWith("/content/dam/")) {
             LOG.warn("Markdown DAM override rejected (not under /content/dam): {}", damPath);
             return Optional.empty();
         }
-        Resource assetResource = pageContent.getResourceResolver().getResource(damPath);
+        Resource assetResource = pageContent.getResourceResolver().getResource(normalized);
         if (assetResource == null) {
-            LOG.warn("Markdown DAM override missing: {}", damPath);
+            LOG.warn("Markdown DAM override missing: {}", normalized);
             return Optional.empty();
         }
         byte[] bytes = readAssetBytes(assetResource);
         if (bytes == null) {
-            LOG.warn("Markdown DAM override unreadable: {}", damPath);
+            LOG.warn("Markdown DAM override unreadable: {}", normalized);
             return Optional.empty();
         }
         if ((long) bytes.length > maxBytes) {
-            LOG.warn("Markdown DAM override exceeds max bytes: {}", damPath);
+            LOG.warn("Markdown DAM override exceeds max bytes: {}", normalized);
             return Optional.empty();
         }
         return Optional.of(new String(bytes, StandardCharsets.UTF_8));
@@ -319,13 +321,18 @@ public class PageMarkdownGeneratorImpl implements PageMarkdownGenerator {
             return "\"\"";
         }
         boolean needsQuotes = v.indexOf(':') >= 0 || v.indexOf('#') >= 0 || v.indexOf('\n') >= 0
-                || v.indexOf('"') >= 0 || v.indexOf('\'') >= 0
+                || v.indexOf('\r') >= 0 || v.indexOf('"') >= 0 || v.indexOf('\'') >= 0
                 || Character.isWhitespace(v.charAt(0))
                 || Character.isWhitespace(v.charAt(v.length() - 1));
         if (!needsQuotes) {
             return v;
         }
-        return '"' + v.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+        return '"' + v
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                + '"';
     }
 
     private void walk(Resource resource, MarkdownContext context, int depth, StringBuilder md) {
@@ -369,7 +376,8 @@ public class PageMarkdownGeneratorImpl implements PageMarkdownGenerator {
             } else {
                 context.skipped(type, "unsupported or ambiguous");
             }
-            // Tabs diagram owns panel bodies — do not walk children (avoids duplicate CF text).
+            // Tabs own panel bodies in ASCII — do not walk children (avoids duplicate text).
+            // Accordion emits titles only; walk children so nested/rich-text/excludes apply.
             if (isTabs && !(suppressStructure && structure)) {
                 continue;
             }

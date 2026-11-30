@@ -26,7 +26,8 @@ implements ComponentExtractor {
     @Override
     public Optional<String> extract(Resource component, MarkdownContext context) {
         try {
-            String text = ExtractorSupport.plainText((String)component.getValueMap().get("text", (Object)""));
+            String text = ExtractorSupport.richTextToMarkdown(
+                    component.getValueMap().get("text", ""));
             if (text.isEmpty()) {
                 LOG.debug("Text extract empty path={}", component.getPath());
                 return Optional.empty();

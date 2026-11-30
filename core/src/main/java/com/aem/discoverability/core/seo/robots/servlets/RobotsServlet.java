@@ -48,7 +48,7 @@ extends SlingSafeMethodsServlet {
                 RobotsServlet.sendErrorUncached(response, 404);
                 return;
             }
-            String body = this.robotsGenerator.generate(configuration);
+            String body = this.robotsGenerator.generate(request.getResourceResolver(), configuration);
             if (body.isEmpty()) {
                 this.generationDiagnostics.emit(GenerationSupport.base((String)"robots", (ResolvedConfiguration)configuration, (String)correlationId, (long)started).status("error").errorCategory("disabled_or_empty").build());
                 RobotsServlet.sendErrorUncached(response, 404);

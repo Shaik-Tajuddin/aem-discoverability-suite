@@ -2,16 +2,15 @@ package com.aem.discoverability.core.seo.sitemap.services.impl;
 
 import java.util.Optional;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.sling.api.resource.Resource;
 import org.apache.sling.caconfig.ConfigurationBuilder;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
+import com.aem.discoverability.core.aeo.jsonld.configs.JsonLdConfig;
 import com.aem.discoverability.core.geo.llm.configs.LlmsConfig;
 import com.aem.discoverability.core.geo.markdown.configs.MarkdownConfig;
 import com.aem.discoverability.core.seo.robots.api.DomainPolicy;
-import com.aem.discoverability.core.seo.robots.api.EnvironmentPolicy;
 import com.aem.discoverability.core.seo.robots.configs.RobotsConfig;
 import com.aem.discoverability.core.seo.sitemap.api.ProjectResolution;
 import com.aem.discoverability.core.seo.sitemap.api.ProjectResolver;
@@ -28,11 +27,11 @@ import org.slf4j.LoggerFactory;
 public class ResolvedConfigurationServiceImpl implements ResolvedConfigurationService {
     private static final Logger LOG = LoggerFactory.getLogger(ResolvedConfigurationServiceImpl.class);
 
-    @Reference
-    private ProjectResolver projectResolver;
+    /** Hard ceiling on traversal depth regardless of configuration. */
+    static final int MAX_DEPTH_CEILING = 50;
 
     @Reference
-    private EnvironmentPolicy environmentPolicy;
+    private ProjectResolver projectResolver;
 
     @Reference
     private DomainPolicy domainPolicy;
@@ -56,23 +55,34 @@ public class ResolvedConfigurationServiceImpl implements ResolvedConfigurationSe
         MarkdownConfig markdown = builder.as(MarkdownConfig.class);
         LlmsConfig llms = builder.as(LlmsConfig.class);
 
-        boolean anyFeature = robots.enabled() || sitemap.enabled() || markdown.enabled() || llms.enabled();
-        String publicDomain = firstPublicDomain(robots, sitemap, markdown, llms);
+        JsonLdConfig jsonLd = builder.as(JsonLdConfig.class);
+
+        boolean anyFeature = robots.enabled() || sitemap.enabled() || markdown.enabled() || llms.enabled()
+                || jsonLd.enabled();
 
         int batchSize = sitemap.enabled() ? sitemap.batchSize()
                 : llms.enabled() ? llms.batchSize() : 100;
-        int maxDepth = sitemap.enabled() ? sitemap.maxDepth()
+        int configuredDepth = sitemap.enabled() ? sitemap.maxDepth()
                 : llms.enabled() ? llms.maxDepth() : 20;
+        int maxDepth = Math.min(MAX_DEPTH_CEILING, configuredDepth);
 
         ResolvedConfiguration snapshot = ResolvedConfiguration.builder()
                 .projectRoot(resolution.getProjectRoot().orElse(""))
-                .publicDomain(publicDomain)
                 .enabled(anyFeature)
                 .robotsEnabled(robots.enabled())
                 .sitemapEnabled(sitemap.enabled())
                 .markdownEnabled(markdown.enabled())
                 .llmsEnabled(llms.enabled())
-                .jsonLdEnabled(false)
+                .jsonLdEnabled(jsonLd.enabled())
+                .jsonLdOrganizationName(jsonLd.organizationName())
+                .jsonLdOrganizationLogoUrl(jsonLd.organizationLogoUrl())
+                .jsonLdWebsiteName(jsonLd.websiteName())
+                .jsonLdIncludeOrganization(jsonLd.includeOrganization())
+                .jsonLdIncludeWebSite(jsonLd.includeWebSite())
+                .jsonLdAutoWebPage(jsonLd.autoWebPage())
+                .jsonLdAutoBreadcrumb(jsonLd.autoBreadcrumb())
+                .jsonLdMaxDepth(jsonLd.maxDepth())
+                .jsonLdMaxComponents(jsonLd.maxComponents())
                 .languageRoots(sitemap.languageRoots())
                 .locales(sitemap.locales())
                 .sameRelativePathEnabled(sitemap.sameRelativePathEnabled())
@@ -82,7 +92,6 @@ public class ResolvedConfigurationServiceImpl implements ResolvedConfigurationSe
                 .maxDepth(maxDepth)
                 .timeoutMs(markdown.timeoutMs())
                 .maxOutputBytes(markdown.maxOutputBytes())
-                .productionEnvironment(environmentPolicy.isProduction())
                 .robotsUserAgents(robots.userAgents())
                 .robotsAllowRules(robots.allowRules())
                 .robotsDisallowRules(robots.disallowRules())
@@ -108,35 +117,10 @@ public class ResolvedConfigurationServiceImpl implements ResolvedConfigurationSe
                 .llmsCacheMaxAgeSeconds(llms.cacheMaxAgeSeconds())
                 .build();
 
-        if (snapshot.isEnabled() && !domainPolicy.publicOrigin(snapshot).isPresent()) {
+        if (snapshot.isEnabled() && domainPolicy.publicOrigin(resource.getResourceResolver(), snapshot).isEmpty()) {
             return Optional.empty();
         }
 
         return Optional.of(snapshot);
-    }
-
-    private static String firstPublicDomain(RobotsConfig robots, SitemapConfig sitemap,
-            MarkdownConfig markdown, LlmsConfig llms) {
-        if (robots.enabled() && StringUtils.isNotBlank(robots.publicDomain())) {
-            return robots.publicDomain().trim();
-        }
-        if (sitemap.enabled() && StringUtils.isNotBlank(sitemap.publicDomain())) {
-            return sitemap.publicDomain().trim();
-        }
-        if (markdown.enabled() && StringUtils.isNotBlank(markdown.publicDomain())) {
-            return markdown.publicDomain().trim();
-        }
-        if (llms.enabled() && StringUtils.isNotBlank(llms.publicDomain())) {
-            return llms.publicDomain().trim();
-        }
-        for (String candidate : new String[] {
-                robots.publicDomain(), sitemap.publicDomain(),
-                markdown.publicDomain(), llms.publicDomain() }) {
-            String trimmed = StringUtils.trimToEmpty(candidate);
-            if (!trimmed.isEmpty()) {
-                return trimmed;
-            }
-        }
-        return "";
     }
 }

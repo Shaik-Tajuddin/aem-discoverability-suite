@@ -46,11 +46,11 @@ public class TeaserExtractor implements ComponentExtractor {
             String pretitle = props.get("pretitle", "");
             String fileReference = StringUtils.trimToEmpty(props.get("fileReference", ""));
 
-            if (StringUtils.isNotBlank(fileReference) && context.acceptReference()) {
-                context.toPublicUrl(fileReference).ifPresent(url -> {
-                    String id = context.imageRef(url);
-                    md.append("![][").append(id).append("]\n\n");
-                });
+            if (StringUtils.isNotBlank(fileReference)) {
+                Optional<String> url = context.toPublicUrl(fileReference);
+                if (url.isPresent() && context.acceptReference()) {
+                    md.append("![][").append(context.imageRef(url.get())).append("]\n\n");
+                }
             }
             if (StringUtils.isNotBlank(pretitle)) {
                 md.append(ExtractorSupport.plainText(pretitle)).append("\n\n");

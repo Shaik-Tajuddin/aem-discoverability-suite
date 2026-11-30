@@ -3,7 +3,7 @@ package com.aem.discoverability.core.seo.sitemap.services.impl;
 import com.aem.discoverability.core.seo.sitemap.api.ResolvedConfiguration;
 import com.aem.discoverability.core.seo.sitemap.services.impl.CanonicalUrlServiceImpl;
 import com.aem.discoverability.core.seo.robots.services.impl.DomainPolicyImpl;
-import com.aem.discoverability.core.seo.robots.services.impl.EnvironmentPolicyImpl;
+import com.aem.discoverability.core.testcontext.TestDomainPolicy;
 import com.aem.discoverability.core.seo.sitemap.services.impl.LanguageRelationshipServiceImpl;
 import com.aem.discoverability.core.seo.sitemap.services.impl.PageDiscoveryServiceImpl;
 import com.aem.discoverability.core.seo.sitemap.services.impl.PageEligibilityServiceImpl;
@@ -30,7 +30,7 @@ class SitemapGeneratorImplTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        DomainPolicyImpl domainPolicy = new DomainPolicyImpl();
+        DomainPolicyImpl domainPolicy = TestDomainPolicy.create();
         CanonicalUrlServiceImpl canonicalUrlService = new CanonicalUrlServiceImpl();
         SitemapGeneratorImplTest.set(canonicalUrlService, "domainPolicy", domainPolicy);
         PageEligibilityServiceImpl eligibility = new PageEligibilityServiceImpl();
@@ -50,7 +50,7 @@ class SitemapGeneratorImplTest {
         this.context.create().page("/content/site/a");
         this.context.create().page("/content/site/b");
         this.context.create().page("/content/site/c");
-        this.config = ResolvedConfiguration.builder().projectRoot("/content/site").publicDomain("https://www.example.com").enabled(true).sitemapEnabled(true).sitemapMaxUrlsPerFile(2).sitemapIncludeLastModified(true).sitemapIncludeHreflang(false).languageRoots(new String[]{"/content/site"}).locales(new String[]{"en"}).build();
+        this.config = ResolvedConfiguration.builder().projectRoot("/content/site").enabled(true).sitemapEnabled(true).sitemapMaxUrlsPerFile(2).sitemapIncludeLastModified(true).sitemapIncludeHreflang(false).languageRoots(new String[]{"/content/site"}).locales(new String[]{"en"}).build();
     }
 
     @Test
@@ -75,13 +75,13 @@ class SitemapGeneratorImplTest {
 
     @Test
     void disabledReturnsEmpty() {
-        ResolvedConfiguration off = ResolvedConfiguration.builder().projectRoot("/content/site").publicDomain("https://www.example.com").enabled(true).sitemapEnabled(false).build();
+        ResolvedConfiguration off = ResolvedConfiguration.builder().projectRoot("/content/site").enabled(true).sitemapEnabled(false).build();
         Assertions.assertFalse((boolean)this.generator.generateIndex(this.context.resourceResolver(), off).isPresent());
     }
 
     @Test
     void singlePartitionReturnsUrlsetFromIndexEndpoint() {
-        ResolvedConfiguration single = ResolvedConfiguration.builder().projectRoot("/content/site").publicDomain("https://www.example.com").enabled(true).sitemapEnabled(true).sitemapMaxUrlsPerFile(50000).sitemapIncludeHreflang(false).build();
+        ResolvedConfiguration single = ResolvedConfiguration.builder().projectRoot("/content/site").enabled(true).sitemapEnabled(true).sitemapMaxUrlsPerFile(50000).sitemapIncludeHreflang(false).build();
         Optional index = this.generator.generateIndex(this.context.resourceResolver(), single);
         Assertions.assertTrue((boolean)index.isPresent());
         Assertions.assertTrue((boolean)((String)index.get()).contains("<urlset"));

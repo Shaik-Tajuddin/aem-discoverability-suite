@@ -4,18 +4,14 @@ import org.apache.sling.caconfig.annotation.Configuration;
 import org.apache.sling.caconfig.annotation.Property;
 
 /**
- * XML sitemap enablement, public origin, discovery limits, hreflang, and cache TTL.
+ * XML sitemap enablement, discovery limits, hreflang, and cache TTL.
  */
 @Configuration(label = "Discoverability Sitemap",
-        description = "Enablement, public domain, discovery limits, hreflang, and cache TTL.")
+        description = "Enablement, discovery limits, hreflang, and cache TTL.")
 public @interface SitemapConfig {
 
     @Property(label = "Enabled")
     boolean enabled() default false;
-
-    @Property(label = "Public domain",
-            description = "Trusted public origin (https://example.com). Never taken from Host header.")
-    String publicDomain() default "";
 
     @Property(label = "Batch size")
     int batchSize() default 100;
